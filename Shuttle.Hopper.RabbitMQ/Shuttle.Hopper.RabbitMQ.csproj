@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <PackageReference Include="RabbitMQ.Client" Version="7.2.2" />
-    <PackageReference Include="Shuttle.Hopper" Version="22.0.3" />
+    <PackageReference Include="Shuttle.Hopper" Version="22.1.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -34,7 +34,7 @@
 
   <PropertyGroup>
     <Description>RabbitMQ implementation for use with Shuttle.Hopper.</Description>
-    <Version>22.0.3</Version>
+    <Version>22.1.1</Version>
     <PackageProjectUrl>https://github.com/shuttle/Shuttle.Hopper.RabbitMQ</PackageProjectUrl>
     <RepositoryUrl>https://github.com/shuttle/Shuttle.Hopper.RabbitMQ.git</RepositoryUrl>
     <PackageTags>shuttle rabbitmq</PackageTags>
