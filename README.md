@@ -195,6 +195,7 @@ The following rules apply to an additional inbox:
     *   when it is set, the additional inbox gets its own deferred message processor thread that uses its own `DeferredMessageProcessorResetInterval` and `DeferredMessageProcessorIdleDuration`, and an error transport (its own or that of the primary inbox) is required. The primary inbox does not need a deferred transport in this case.
 *   `ThreadCount`, `MaximumFailureCount`, `IdleDurations` and `IgnoreOnFailureDurations` behave as they do for the primary inbox.
 *   Inbox names are case-insensitive, and an `AdditionalInboxes` entry that has not been registered using `AddInbox` causes the bus to fail on start.
+*   Registering the same name more than once using `AddInbox` throws an `InvalidOperationException`.
 
 A message may be sent to an additional inbox of the sending endpoint by name:
 
@@ -204,6 +205,7 @@ await bus.SendAsync(new ProcessOrder(), builder => builder.ToInbox("priority"));
 
 The following semantics apply:
 
+*   `ToInbox` sets the message's `RecipientInboxWorkTransportUri` to the additional inbox's work transport uri. It may not be combined with `ToSelf`, `AsReply` or `WithRecipient`, and sending to a name that has not been configured throws an `InvalidOperationException`.
 *   `SenderInboxWorkTransportUri` and `ToSelf()` use the primary inbox, which remains the endpoint's identity. Replies to messages taken from an additional inbox therefore arrive on the primary inbox, and a handler that sends a message using `ToSelf()` sends it to the primary inbox.
 *   Subscriptions and published events target the primary inbox only. Additional inboxes are intended for direct sends using `ToInbox`, `WithRecipient` or message routes.
 *   A deferred message (including a failed message that is retried after an ignore duration) that is parked on the primary inbox's deferred transport is returned to the additional inbox whose work transport uri matches the message's `RecipientInboxWorkTransportUri`; any other message is returned to the primary inbox. The match is on the work transport's `Uri`, which a transport may normalise (for instance by replacing a `.` host with the machine name), so a recipient written in another form (or, for a `resolver://` inbox, using the resolved uri) does not match, and the path is case-sensitive. `ToInbox` always produces a matching recipient. A message placed on an additional inbox queue with a different or empty recipient moves to the primary inbox after its first deferral. An additional inbox with its own deferred transport always receives its deferred messages back.
@@ -211,7 +213,7 @@ The following semantics apply:
 
 ### Deferred Messages
 
-If an application requires messages to be deferred and processed at a later time, you can configure the `DeferredTransportUri` in your `InboxOptions`. Shuttle.Hopper will actively monitor this endpoint using a `DeferredMessageProcessor` to pick up the deferred messages when appropriate.
+If an application requires messages to be deferred and processed at a later time, you can configure the `DeferredTransportUri` in your `InboxOptions`. Shuttle.Hopper will actively monitor this endpoint using a `DeferredMessageProcessor` to pick up the deferred messages when appropriate. An additional inbox either shares the primary inbox's deferred transport or has its own `DeferredMessageProcessor` (see [Additional Inboxes](#additional-inboxes)).
 
 ## Message Routing
 
