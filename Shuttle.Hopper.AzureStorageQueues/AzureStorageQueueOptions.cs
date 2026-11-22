@@ -4,7 +4,7 @@ namespace Shuttle.Hopper.AzureStorageQueues;
 
 public class AzureStorageQueueOptions
 {
-    public const string SectionName = "Shuttle:AzureStorageQueues";
+    public const string SectionName = "Shuttle:Hopper:AzureStorageQueues";
     public string ConnectionString { get; set; } = string.Empty;
     public int MaxMessages { get; set; } = 32;
     public QueueClientOptions? QueueClient { get; set; }
