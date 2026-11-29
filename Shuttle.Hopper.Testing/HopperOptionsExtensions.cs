@@ -1,0 +1,71 @@
+﻿using Microsoft.Extensions.Logging;
+using Shuttle.Contract;
+
+namespace Shuttle.Hopper.Testing;
+
+public static class HopperOptionsExtensions
+{
+    extension(HopperOptions hopperOptions)
+    {
+        public void AddTransportEvents(ILogger logger)
+        {
+            Guard.AgainstNull(hopperOptions);
+
+            hopperOptions.TransportCreated += (eventArgs, _) =>
+            {
+                logger.LogInformation("[TransportCreated] : queue = '{TransportName}'", eventArgs.Transport.Uri.TransportName);
+
+                return Task.CompletedTask;
+            };
+
+            hopperOptions.TransportDisposing += (eventArgs, _) =>
+            {
+                logger.LogInformation("[TransportDisposing] : queue = '{TransportName}'", eventArgs.Transport.Uri.TransportName);
+
+                return Task.CompletedTask;
+            };
+
+            hopperOptions.TransportDisposed += (eventArgs, _) =>
+            {
+                logger.LogInformation("[TransportDisposed] : queue = '{TransportName}'", eventArgs.Transport.Uri.TransportName);
+
+                return Task.CompletedTask;
+            };
+
+            hopperOptions.MessageAcknowledged += (eventArgs, _) =>
+            {
+                logger.LogInformation("[{Scheme}.MessageAcknowledged] : queue = '{TransportName}'", eventArgs.Transport.Uri.Uri.Scheme, eventArgs.Transport.Uri.TransportName);
+
+                return Task.CompletedTask;
+            };
+
+            hopperOptions.MessageSent += (eventArgs, _) =>
+            {
+                logger.LogInformation("[{Scheme}.MessageSent] : queue = '{TransportName}' / type = '{MessageType}'", eventArgs.Transport.Uri.Uri.Scheme, eventArgs.Transport.Uri.TransportName, eventArgs.Pipeline.State.GetTransportMessage()?.MessageType);
+
+                return Task.CompletedTask;
+            };
+
+            hopperOptions.MessageReceived += (eventArgs, _) =>
+            {
+                logger.LogInformation("[{Scheme}.MessageReceived] : queue = '{TransportName}'", eventArgs.Transport.Uri.Uri.Scheme, eventArgs.Transport.Uri.TransportName);
+
+                return Task.CompletedTask;
+            };
+
+            hopperOptions.MessageReleased += (eventArgs, _) =>
+            {
+                logger.LogInformation("[{Scheme}.MessageReleased] : queue = '{TransportName}'", eventArgs.Transport.Uri.Uri.Scheme, eventArgs.Transport.Uri.TransportName);
+
+                return Task.CompletedTask;
+            };
+
+            hopperOptions.TransportOperation += (eventArgs, _) =>
+            {
+                logger.LogInformation("[{Scheme}.Operation] : queue = '{TransportName}' / operation = '{Operation}'", eventArgs.Transport.Uri.Uri.Scheme, eventArgs.Transport.Uri.TransportName, eventArgs.Operation);
+
+                return Task.CompletedTask;
+            };
+        }
+    }
+}
