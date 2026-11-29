@@ -37,7 +37,7 @@
 
   <PropertyGroup>
     <Description>Hopper is a flexible enterprise service bus which works with Azure Storage Queues, Amazon SQS, RabbitMQ, Kafka, and Event Hubs through a provider plugin API.</Description>
-    <Version>22.1.1</Version>
+    <Version>22.1.2</Version>
     <PackageTags>shuttle</PackageTags>
   </PropertyGroup>
 

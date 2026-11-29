@@ -8,7 +8,7 @@
 
   <PropertyGroup>
     <Description>Fixtures to facilitate testing of components, such as queues, that relate to Shuttle.Hopper.</Description>
-    <Version>22.1.1</Version>
+    <Version>22.1.2</Version>
     <PackageTags></PackageTags>
   </PropertyGroup>
 
