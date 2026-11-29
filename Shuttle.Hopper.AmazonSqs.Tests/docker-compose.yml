@@ -1,0 +1,9 @@
+name: shuttle-hopper-amazonsqs
+
+services:
+  elasticmq:
+    image: softwaremill/elasticmq-native:latest
+    container_name: shuttle-hopper-elasticmq
+    ports:
+      - "9324:9324" # SQS-compatible API
+      - "9325:9325" # web UI

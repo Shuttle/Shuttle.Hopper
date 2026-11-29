@@ -10,7 +10,7 @@ dotnet add package Shuttle.Hopper.Kafka
 
 ## Docker Compose
 
-To get a local Kafka broker up and running using the `docker-compose.yml` file in the root of the repository:
+To get a local Kafka broker up and running using the `docker-compose.yml` file in the `Shuttle.Hopper.Kafka.Tests` folder (see `DOCKER.md` there for individual container steps):
 
 ```bash
 docker compose up -d
