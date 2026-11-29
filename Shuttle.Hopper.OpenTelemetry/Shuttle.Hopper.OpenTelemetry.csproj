@@ -1,11 +1,5 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
-
   <ItemGroup>
     <PackageReference Include="Shuttle.Hopper" Version="22.1.1" />
   </ItemGroup>
@@ -13,15 +7,8 @@
   <PropertyGroup>
     <Description>OpenTelemetry instrumentation for Shuttle.Hopper.</Description>
     <Version>22.1.1</Version>
-    <PackageProjectUrl>https://github.com/shuttle/Shuttle.Hopper.OpenTelemetry</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/shuttle/Shuttle.Hopper.OpenTelemetry.git</RepositoryUrl>
     <PackageTags>shuttle</PackageTags>
-    <Authors>Eben Roux</Authors>
-    <Company>Shuttle</Company>
     <Copyright>Copyright (c) 2026, Eben Roux</Copyright>
-    <PackageIcon>logo.png</PackageIcon>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageLicenseExpression>BSD-3-Clause</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>

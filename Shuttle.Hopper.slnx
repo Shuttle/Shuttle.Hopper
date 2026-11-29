@@ -1,8 +1,50 @@
 <Solution>
   <Folder Name="/Solution Items/">
+    <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
     <File Path="LICENSE" />
+    <File Path="packager.json" />
     <File Path="README.md" />
   </Folder>
-  <Project Path="Shuttle.Hopper.Tests/Shuttle.Hopper.Tests.csproj" />
-  <Project Path="Shuttle.Hopper/Shuttle.Hopper.csproj" />
+  <Folder Name="/Core/">
+    <Project Path="Shuttle.Hopper.Tests/Shuttle.Hopper.Tests.csproj" />
+    <Project Path="Shuttle.Hopper/Shuttle.Hopper.csproj" />
+  </Folder>
+  <Folder Name="/Testing/">
+    <Project Path="Shuttle.Hopper.Memory.Tests/Shuttle.Hopper.Memory.Tests.csproj" />
+    <Project Path="Shuttle.Hopper.Testing/Shuttle.Hopper.Testing.csproj" />
+  </Folder>
+  <Folder Name="/OpenTelemetry/">
+    <Project Path="Shuttle.Hopper.OpenTelemetry/Shuttle.Hopper.OpenTelemetry.csproj" />
+  </Folder>
+  <Folder Name="/Transports/" />
+  <Folder Name="/Transports/AmazonSqs/">
+    <Project Path="Shuttle.Hopper.AmazonSqs.Tests/Shuttle.Hopper.AmazonSqs.Tests.csproj" />
+    <Project Path="Shuttle.Hopper.AmazonSqs/Shuttle.Hopper.AmazonSqs.csproj" />
+  </Folder>
+  <Folder Name="/Transports/AzureEventHubs/">
+    <Project Path="Shuttle.Hopper.AzureEventHubs.Tests/Shuttle.Hopper.AzureEventHubs.Tests.csproj" />
+    <Project Path="Shuttle.Hopper.AzureEventHubs/Shuttle.Hopper.AzureEventHubs.csproj" />
+  </Folder>
+  <Folder Name="/Transports/AzureStorageQueues/">
+    <Project Path="Shuttle.Hopper.AzureStorageQueues.Tests/Shuttle.Hopper.AzureStorageQueues.Tests.csproj" />
+    <Project Path="Shuttle.Hopper.AzureStorageQueues/Shuttle.Hopper.AzureStorageQueues.csproj" />
+  </Folder>
+  <Folder Name="/Transports/Kafka/">
+    <Project Path="Shuttle.Hopper.Kafka.Tests/Shuttle.Hopper.Kafka.Tests.csproj" />
+    <Project Path="Shuttle.Hopper.Kafka/Shuttle.Hopper.Kafka.csproj" />
+  </Folder>
+  <Folder Name="/Transports/RabbitMQ/">
+    <Project Path="Shuttle.Hopper.RabbitMQ.Tests/Shuttle.Hopper.RabbitMQ.Tests.csproj" />
+    <Project Path="Shuttle.Hopper.RabbitMQ/Shuttle.Hopper.RabbitMQ.csproj" />
+  </Folder>
+  <Folder Name="/Transports/SqlServer.Queue/">
+    <Project Path="Shuttle.Hopper.SqlServer.Queue.Tests/Shuttle.Hopper.SqlServer.Queue.Tests.csproj" />
+    <Project Path="Shuttle.Hopper.SqlServer.Queue/Shuttle.Hopper.SqlServer.Queue.csproj" />
+  </Folder>
+  <Folder Name="/Subscription/" />
+  <Folder Name="/Subscription/SqlServer.Subscription/">
+    <Project Path="Shuttle.Hopper.SqlServer.Subscription.Tests/Shuttle.Hopper.SqlServer.Subscription.Tests.csproj" />
+    <Project Path="Shuttle.Hopper.SqlServer.Subscription/Shuttle.Hopper.SqlServer.Subscription.csproj" />
+  </Folder>
 </Solution>

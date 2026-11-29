@@ -1,11 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
-
   <ItemGroup>
     <Compile Remove=".package\**" />
     <EmbeddedResource Remove=".package\**" />
@@ -20,15 +14,7 @@
   <PropertyGroup>
     <Description>Kafka implementation for use with Shuttle.Hopper.</Description>
     <Version>22.1.2</Version>
-    <PackageProjectUrl>https://github.com/Shuttle/Shuttle.Hopper.Kafka</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/Shuttle/Shuttle.Hopper.Kafka.git</RepositoryUrl>
     <PackageTags>kafka</PackageTags>
-    <Authors>Eben Roux</Authors>
-    <Company>Shuttle</Company>
-    <Copyright>Copyright (c) 2025, Eben Roux</Copyright>
-    <PackageIcon>logo.png</PackageIcon>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageLicenseExpression>BSD-3-Clause</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>

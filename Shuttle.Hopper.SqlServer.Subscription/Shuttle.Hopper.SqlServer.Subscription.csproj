@@ -1,11 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
-
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
@@ -30,15 +24,7 @@
   <PropertyGroup>
     <Description>Sql Server storage of subscriptions for use with Shuttle.Hopper.</Description>
     <Version>22.1.2</Version>
-    <PackageProjectUrl>https://github.com/Shuttle/Shuttle.Hopper.SqlServer.Subscription</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/Shuttle/Shuttle.Hopper.SqlServer.Subscription.git</RepositoryUrl>
     <PackageTags>sqlserver subscription pubsub</PackageTags>
-    <Authors>Eben Roux</Authors>
-    <Company>Shuttle</Company>
-    <Copyright>Copyright (c) 2025, Eben Roux</Copyright>
-    <PackageIcon>logo.png</PackageIcon>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageLicenseExpression>BSD-3-Clause</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>
