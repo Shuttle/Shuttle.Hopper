@@ -10,7 +10,8 @@ public class OutboxObserver<TDbContext>(TDbContext dbContext) : IPipelineObserve
         ArgumentNullException.ThrowIfNull(dbContext);
         ArgumentNullException.ThrowIfNull(pipelineContext);
 
-        pipelineContext.Pipeline.State.Add(StateKeys.DbContextTransaction, dbContext.Database.CurrentTransaction);
+        // The pipeline instance (and its state) is reused across executions, so the transaction of the current execution replaces any previous one.
+        pipelineContext.Pipeline.State.Replace(StateKeys.DbContextTransaction, dbContext.Database.CurrentTransaction);
 
         return Task.CompletedTask;
     }
