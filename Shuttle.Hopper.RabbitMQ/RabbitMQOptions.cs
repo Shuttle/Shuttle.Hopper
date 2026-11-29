@@ -5,7 +5,7 @@ namespace Shuttle.Hopper.RabbitMQ;
 
 public class RabbitMQOptions
 {
-    public const string SectionName = "Shuttle:RabbitMQ";
+    public const string SectionName = "Shuttle:Hopper:RabbitMQ";
     public TimeSpan ConnectionCloseTimeout { get; set; } = TimeSpan.FromSeconds(1);
     public bool Durable { get; set; } = true;
     public string Host { get; set; } = string.Empty;

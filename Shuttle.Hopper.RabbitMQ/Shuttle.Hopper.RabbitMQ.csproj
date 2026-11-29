@@ -28,7 +28,7 @@
 
   <PropertyGroup>
     <Description>RabbitMQ implementation for use with Shuttle.Hopper.</Description>
-    <Version>22.1.1</Version>
+    <Version>22.1.2</Version>
     <PackageTags>shuttle rabbitmq</PackageTags>
   </PropertyGroup>
 
