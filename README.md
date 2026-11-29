@@ -2,6 +2,25 @@
 
 Shuttle.Hopper is a comprehensive message bus implementation that facilitates message-driven communication between different components of an application. It provides a robust and flexible architecture for building distributed systems.
 
+## Packages
+
+All of the following packages are developed in the [Shuttle.Hopper](https://github.com/Shuttle/Shuttle.Hopper) repository and released together using the same (lock-step) version:
+
+| Package | Description |
+| --- | --- |
+| `Shuttle.Hopper` | The core message bus. |
+| `Shuttle.Hopper.Testing` | Fixture base classes used to test transport and subscription implementations. |
+| `Shuttle.Hopper.OpenTelemetry` | OpenTelemetry instrumentation. |
+| `Shuttle.Hopper.AmazonSqs` | Amazon SQS transport. |
+| `Shuttle.Hopper.AzureEventHubs` | Azure Event Hubs transport. |
+| `Shuttle.Hopper.AzureStorageQueues` | Azure Storage Queues transport. |
+| `Shuttle.Hopper.Kafka` | Kafka transport. |
+| `Shuttle.Hopper.RabbitMQ` | RabbitMQ transport. |
+| `Shuttle.Hopper.SqlServer.Queue` | Sql Server table-based transport. |
+| `Shuttle.Hopper.SqlServer.Subscription` | Sql Server subscription storage. |
+
+Each transport's test project contains a `DOCKER.md` describing how to run the infrastructure its fixtures require.
+
 ## Installation
 
 ```bash
