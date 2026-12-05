@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper.Testing;
 
@@ -24,13 +24,27 @@ public static class ServiceProviderExtensions
         }
 
         /// <summary>
-        /// Creates a throwaway pipeline for use when calling `ITransport` methods directly in test code, outside of an actual pipeline execution.
+        ///     Creates a throwaway middleware context for use when calling `ITransport` methods directly in test code, outside
+        ///     of an actual middleware invocation.  Transports obtain the `TransportMessage` that is being sent from
+        ///     `State.TransportMessage`.
         /// </summary>
-        public IPipeline CreatePipeline()
+        public IMiddlewareContext<TestMiddlewareState> CreateMiddlewareContext(TransportMessage? transportMessage = null)
         {
             Guard.AgainstNull(serviceProvider);
 
-            return new Pipeline(serviceProvider.GetRequiredService<IOptions<PipelineOptions>>(), serviceProvider);
+            return new MiddlewareContext<TestMiddlewareState>(typeof(TestMiddlewareState), new() { TransportMessage = transportMessage }, serviceProvider);
+        }
+
+        /// <summary>
+        ///     Creates the `TransportMessage` for the given message using the `ITransportMessageMiddleware`.
+        /// </summary>
+        public async Task<TransportMessage> CreateTransportMessageAsync(object message, Action<TransportMessageBuilder>? builder = null, CancellationToken cancellationToken = default)
+        {
+            var state = new TransportMessageState(Guard.AgainstNull(message), builder);
+
+            await Guard.AgainstNull(serviceProvider).GetRequiredService<ITransportMessageMiddleware>().InvokeAsync(state, cancellationToken).ConfigureAwait(false);
+
+            return Guard.AgainstNull(state.TransportMessage);
         }
 
         public ILogger<T> GetLogger<T>()

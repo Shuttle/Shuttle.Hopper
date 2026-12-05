@@ -23,4 +23,4 @@ Clean up:
 docker rm -f broker
 ```
 
-> Port `9092` is also used by the Azure Event Hubs emulator's Kafka endpoint; only run one of them at a time.
+> The Azure Event Hubs emulator publishes its Kafka endpoint on host port `19092`, so both can run at the same time.

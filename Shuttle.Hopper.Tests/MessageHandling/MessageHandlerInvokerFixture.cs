@@ -2,7 +2,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using NUnit.Framework;
-using Shuttle.Pipelines;
 using Shuttle.Streams;
 
 namespace Shuttle.Hopper.Tests.MessageHandling;
@@ -17,8 +16,8 @@ public class MessageHandlerInvokerFixture
             .AddSingleton(typeof(IMessageHandler<>).MakeGenericType(typeof(WorkMessage)), typeof(WorkHandler))
             .AddScoped<IMessageSenderContext, MessageSenderContext>()
             .AddScoped<IMessageSender, MessageSender>()
-            .AddScoped<ITransportMessagePipeline>(_ => new Mock<ITransportMessagePipeline>().Object)
-            .AddScoped<IDispatchTransportMessagePipeline>(_ => new Mock<IDispatchTransportMessagePipeline>().Object)
+            .AddScoped<ITransportMessageMiddleware>(_ => new Mock<ITransportMessageMiddleware>().Object)
+            .AddScoped<IDispatchTransportMessageMiddleware>(_ => new Mock<IDispatchTransportMessageMiddleware>().Object)
             .AddSingleton<ISubscriptionService>(_ => new Mock<ISubscriptionService>().Object)
             .BuildServiceProvider();
 
@@ -29,12 +28,13 @@ public class MessageHandlerInvokerFixture
             Message = await Stream.Null.ToBytesAsync()
         };
 
-        var pipelineContext = new PipelineContext<HandleMessage>(Pipeline.Get(serviceProvider));
+        var context = MiddlewareFixture.CreateContext<IInboxMessageState>(new TestInboxMessageState
+        {
+            Message = new WorkMessage(),
+            TransportMessage = transportMessage
+        }, serviceProvider);
 
-        pipelineContext.Pipeline.State.Add(StateKeys.Message, new WorkMessage());
-        pipelineContext.Pipeline.State.Add(StateKeys.TransportMessage, transportMessage);
-
-        Assert.That(await invoker.InvokeAsync(pipelineContext), Is.True);
+        Assert.That(await invoker.InvokeAsync(context), Is.True);
     }
 
     [Test]
@@ -53,8 +53,8 @@ public class MessageHandlerInvokerFixture
         services
             .AddScoped<IMessageSenderContext, MessageSenderContext>()
             .AddScoped<IMessageSender, MessageSender>()
-            .AddScoped<ITransportMessagePipeline>(_ => new Mock<ITransportMessagePipeline>().Object)
-            .AddScoped<IDispatchTransportMessagePipeline>(_ => new Mock<IDispatchTransportMessagePipeline>().Object)
+            .AddScoped<ITransportMessageMiddleware>(_ => new Mock<ITransportMessageMiddleware>().Object)
+            .AddScoped<IDispatchTransportMessageMiddleware>(_ => new Mock<IDispatchTransportMessageMiddleware>().Object)
             .AddSingleton<ISubscriptionService>(_ => new Mock<ISubscriptionService>().Object);
 
         var serviceProvider = services.BuildServiceProvider();
@@ -66,12 +66,13 @@ public class MessageHandlerInvokerFixture
             Message = await Stream.Null.ToBytesAsync()
         };
 
-        var pipelineContext = new PipelineContext<HandleMessage>(Pipeline.Get(serviceProvider));
+        var context = MiddlewareFixture.CreateContext<IInboxMessageState>(new TestInboxMessageState
+        {
+            Message = new WorkMessage(),
+            TransportMessage = transportMessage
+        }, serviceProvider);
 
-        pipelineContext.Pipeline.State.Add(StateKeys.Message, new WorkMessage());
-        pipelineContext.Pipeline.State.Add(StateKeys.TransportMessage, transportMessage);
-
-        Assert.That(await invoker.InvokeAsync(pipelineContext), Is.True);
+        Assert.That(await invoker.InvokeAsync(context), Is.True);
     }
 
     [Test]
@@ -90,8 +91,8 @@ public class MessageHandlerInvokerFixture
         services
             .AddScoped<IMessageSenderContext, MessageSenderContext>()
             .AddScoped<IMessageSender, MessageSender>()
-            .AddScoped<ITransportMessagePipeline>(_ => new Mock<ITransportMessagePipeline>().Object)
-            .AddScoped<IDispatchTransportMessagePipeline>(_ => new Mock<IDispatchTransportMessagePipeline>().Object)
+            .AddScoped<ITransportMessageMiddleware>(_ => new Mock<ITransportMessageMiddleware>().Object)
+            .AddScoped<IDispatchTransportMessageMiddleware>(_ => new Mock<IDispatchTransportMessageMiddleware>().Object)
             .AddSingleton<ISubscriptionService>(_ => new Mock<ISubscriptionService>().Object);
 
         var serviceProvider = services.BuildServiceProvider();
@@ -103,11 +104,12 @@ public class MessageHandlerInvokerFixture
             Message = await Stream.Null.ToBytesAsync()
         };
 
-        var pipelineContext = new PipelineContext<HandleMessage>(Pipeline.Get(serviceProvider));
+        var context = MiddlewareFixture.CreateContext<IInboxMessageState>(new TestInboxMessageState
+        {
+            Message = new WorkMessage(),
+            TransportMessage = transportMessage
+        }, serviceProvider);
 
-        pipelineContext.Pipeline.State.Add(StateKeys.Message, new WorkMessage());
-        pipelineContext.Pipeline.State.Add(StateKeys.TransportMessage, transportMessage);
-
-        Assert.That(await invoker.InvokeAsync(pipelineContext), Is.True);
+        Assert.That(await invoker.InvokeAsync(context), Is.True);
     }
 }

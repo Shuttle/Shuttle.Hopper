@@ -3,8 +3,12 @@ using Shuttle.Threading;
 
 namespace Shuttle.Hopper;
 
-public class InboxProcessor(IInboxMessagePipeline inboxMessagePipeline) : IProcessor
+/// <param name="createState">Creates the state of each invocation, which binds the inbox that is processed.</param>
+public class InboxProcessor(IInboxMessageMiddleware inboxMessageMiddleware, Func<InboxMessageState> createState) : IProcessor
 {
+    private readonly Func<InboxMessageState> _createState = Guard.AgainstNull(createState);
+    private readonly IInboxMessageMiddleware _inboxMessageMiddleware = Guard.AgainstNull(inboxMessageMiddleware);
+
     public static string GetServiceKey(string inboxName)
     {
         return $"InboxProcessor:{Guard.AgainstEmpty(inboxName).ToLowerInvariant()}";
@@ -12,18 +16,15 @@ public class InboxProcessor(IInboxMessagePipeline inboxMessagePipeline) : IProce
 
     public async ValueTask<bool> ExecuteAsync(CancellationToken cancellationToken = default)
     {
-        Guard.AgainstNull(inboxMessagePipeline);
-
-        inboxMessagePipeline.State.SetTransportMessage(null);
-        inboxMessagePipeline.State.ResetReceivedMessage();
-
         if (cancellationToken.IsCancellationRequested)
         {
             return false;
         }
 
-        await inboxMessagePipeline.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        var state = _createState();
 
-        return inboxMessagePipeline.State.HasReceivedMessage();
+        await _inboxMessageMiddleware.InvokeAsync(state, cancellationToken).ConfigureAwait(false);
+
+        return state.ReceivedMessage != null;
     }
 }

@@ -8,15 +8,13 @@ using Shuttle.Contract;
 using Shuttle.Streams;
 using System.Data;
 using System.Data.Common;
-using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
 using System.Transactions;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper.SqlServer.Queue;
 
-[SuppressMessage("Security", "EF1002:Risk of vulnerability to SQL injection", Justification = "Schema and table names are from trusted configuration sources")]
 public class SqlServerQueue : ITransport, ICreateTransport, IDeleteTransport, IPurgeTransport
 {
     private readonly SqlServerQueueDbContext _dbContext;
@@ -29,6 +27,7 @@ public class SqlServerQueue : ITransport, ICreateTransport, IDeleteTransport, IP
     private readonly bool _outbox;
     private bool _initialized;
     private readonly DbContextOptions<SqlServerQueueDbContext> _dbContextOptions;
+    private readonly string _table;
 
     public SqlServerQueue(HopperOptions hopperOptions, SqlServerQueueOptions sqlServerQueueOptions, TransportUri uri, ILogger<SqlServerQueue>? logger = null)
     {
@@ -36,6 +35,10 @@ public class SqlServerQueue : ITransport, ICreateTransport, IDeleteTransport, IP
         _serviceBusOptions = Guard.AgainstNull(hopperOptions);
         _sqlServerQueueOptions = Guard.AgainstNull(sqlServerQueueOptions);
         Uri = Guard.AgainstNull(uri);
+
+        // Only values can be passed as parameters, since SQL Server does not accept parameters for identifiers; the
+        // schema and transport names are therefore bracket-quoted wherever they are part of the SQL text.
+        _table = $"{QuoteName(_sqlServerQueueOptions.Schema)}.{QuoteName(Uri.TransportName)}";
 
         _dbContextOptions = new DbContextOptionsBuilder<SqlServerQueueDbContext>()
             .UseSqlServer(sqlServerQueueOptions.ConnectionString)
@@ -47,15 +50,17 @@ public class SqlServerQueue : ITransport, ICreateTransport, IDeleteTransport, IP
 
     public async Task CreateAsync(CancellationToken cancellationToken = default)
     {
-        await _dbContext.Database.ExecuteSqlRawAsync($@"
-IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = '{_sqlServerQueueOptions.Schema}')
+        var indexName = $"IX_{Uri.TransportName}_UnacknowledgedId";
+        var sql = $@"
+IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = @Schema)
 BEGIN
-    EXEC('CREATE SCHEMA [{_sqlServerQueueOptions.Schema}]');
+    DECLARE @create_schema NVARCHAR(MAX) = N'CREATE SCHEMA ' + QUOTENAME(@Schema);
+    EXEC sp_executesql @create_schema;
 END
 
-IF OBJECT_ID ('{_sqlServerQueueOptions.Schema}.{Uri.TransportName}', 'U') IS NULL 
+IF OBJECT_ID (@Table, 'U') IS NULL 
 BEGIN
-	CREATE TABLE [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}]
+	CREATE TABLE {_table}
     (
 		[SequenceId] [bigint] IDENTITY(1,1) NOT NULL,
 		[MessageId] [UNIQUEIDENTIFIER] NOT NULL,
@@ -63,7 +68,7 @@ BEGIN
 		[UnacknowledgedHash] BINARY(16) NULL,
 		[UnacknowledgedDate] DATETIME NULL,
 		[UnacknowledgedId] [UNIQUEIDENTIFIER] NULL,
-	    CONSTRAINT [PK_{Uri.TransportName}] PRIMARY KEY CLUSTERED 
+	    CONSTRAINT {QuoteName($"PK_{Uri.TransportName}")} PRIMARY KEY CLUSTERED 
 	    (
 		    [SequenceId] ASC
 	    ) 
@@ -74,12 +79,12 @@ BEGIN
         [PRIMARY] TEXTIMAGE_ON [PRIMARY]
 END
 
-IF INDEXPROPERTY(OBJECT_ID('{_sqlServerQueueOptions.Schema}.{Uri.TransportName}'), 'IX_{Uri.TransportName}_UnacknowledgedId', 'IndexId') IS NULL
+IF INDEXPROPERTY(OBJECT_ID(@Table), @IndexName, 'IndexId') IS NULL
 BEGIN
     CREATE NONCLUSTERED INDEX 
-        [IX_{Uri.TransportName}_UnacknowledgedId]
+        {QuoteName(indexName)}
     ON 
-        [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}]
+        {_table}
         (
             UnacknowledgedId
         ) 
@@ -93,22 +98,33 @@ BEGIN
     ON 
         [PRIMARY]
 END
-", cancellationToken);
+";
+
+        await _dbContext.Database.ExecuteSqlRawAsync(sql,
+        [
+            new SqlParameter("@Schema", _sqlServerQueueOptions.Schema),
+            new SqlParameter("@Table", _table),
+            new SqlParameter("@IndexName", indexName)
+        ], cancellationToken);
     }
 
     public async Task DeleteAsync(CancellationToken cancellationToken = default)
     {
-        await _dbContext.Database.ExecuteSqlRawAsync($@"
-IF OBJECT_ID(N'{_sqlServerQueueOptions.Schema}.{Uri.TransportName}]', 'U') IS NOT NULL
+        var sql = $@"
+IF OBJECT_ID(@Table, 'U') IS NOT NULL
 BEGIN
-    DROP TABLE [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}]
+    DROP TABLE {_table}
 END
-", cancellationToken);
+";
+
+        await _dbContext.Database.ExecuteSqlRawAsync(sql, [new SqlParameter("@Table", _table)], cancellationToken);
     }
 
     public async Task PurgeAsync(CancellationToken cancellationToken = default)
     {
-        await _dbContext.Database.ExecuteSqlRawAsync($"TRUNCATE TABLE [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}]", cancellationToken);
+        var sql = $"TRUNCATE TABLE {_table}";
+
+        await _dbContext.Database.ExecuteSqlRawAsync(sql, cancellationToken);
     }
 
     public async ValueTask<bool> HasPendingAsync(CancellationToken cancellationToken = default)
@@ -128,8 +144,10 @@ END
                 await InitializeAsync(cancellationToken);
             }
 
+            var sql = $"SELECT COUNT(*) [Value] FROM {_table}";
+
             var count = await _dbContext.Database
-                .SqlQueryRaw<int>($"SELECT COUNT(*) [Value] FROM [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}]")
+                .SqlQueryRaw<int>(sql)
                 .FirstOrDefaultAsync(cancellationToken);
 
             result = count > 0;
@@ -146,7 +164,7 @@ END
         return result;
     }
 
-    public async Task AcknowledgeAsync(object acknowledgementToken, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task AcknowledgeAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         if (Guard.AgainstNull(acknowledgementToken).GetType() != _guidType)
         {
@@ -164,7 +182,9 @@ END
                 await InitializeAsync(cancellationToken);
             }
 
-            await _dbContext.Database.ExecuteSqlRawAsync($"DELETE FROM [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}] WHERE UnacknowledgedId = @UnacknowledgedId", [new SqlParameter("@UnacknowledgedId", acknowledgementToken)], cancellationToken);
+            var sql = $"DELETE FROM {_table} WHERE UnacknowledgedId = @UnacknowledgedId";
+
+            await _dbContext.Database.ExecuteSqlRawAsync(sql, [new SqlParameter("@UnacknowledgedId", acknowledgementToken)], cancellationToken);
             scope.Complete();
         }
         finally
@@ -174,10 +194,10 @@ END
 
         LogMessage.MessageAcknowledged(_logger, Uri.Uri.Scheme, Uri.TransportName);
 
-        await _serviceBusOptions.MessageAcknowledged.InvokeAsync(new(this, acknowledgementToken, pipeline), cancellationToken);
+        await _serviceBusOptions.MessageAcknowledged.InvokeAsync(new(this, acknowledgementToken, context), cancellationToken);
     }
 
-    public async Task<ReceivedMessage?> ReceiveAsync(IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task<ReceivedMessage?> ReceiveAsync(IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         ReceivedMessage? receivedMessage;
 
@@ -218,7 +238,7 @@ BEGIN
     BEGIN TRAN;
 END;
 
-UPDATE [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}]
+UPDATE {_table}
 SET
     UnacknowledgedHash = @UnacknowledgedHash,
     UnacknowledgedDate = SYSUTCDATETIME(),
@@ -226,7 +246,7 @@ SET
 WHERE
     SequenceId = (
         SELECT TOP (1) SequenceId
-        FROM [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}]
+        FROM {_table}
         WHERE UnacknowledgedHash IS NULL
         ORDER BY SequenceId
     );
@@ -238,7 +258,7 @@ SELECT
     UnacknowledgedHash,
     UnacknowledgedDate,
     UnacknowledgedId
-FROM [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}]
+FROM {_table}
 WHERE UnacknowledgedId = @UnacknowledgedId;
 
 IF (@HandleTransaction = 1)
@@ -295,13 +315,13 @@ END;
         {
             LogMessage.MessageReceived(_logger, Uri.Uri.Scheme, Uri.TransportName);
 
-            await _serviceBusOptions.MessageReceived.InvokeAsync(new(this, receivedMessage, pipeline), cancellationToken);
+            await _serviceBusOptions.MessageReceived.InvokeAsync(new(this, receivedMessage, context), cancellationToken);
         }
 
         return receivedMessage;
     }
 
-    public async Task ReleaseAsync(object acknowledgementToken, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task ReleaseAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         if (Guard.AgainstNull(acknowledgementToken).GetType() != _guidType)
         {
@@ -325,8 +345,7 @@ END;
 
                 transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-                var message = await _dbContext.Database
-                    .SqlQueryRaw<Message>($@"
+                var selectSql = $@"
 SELECT 
     SequenceId, 
     MessageId, 
@@ -335,20 +354,25 @@ SELECT
     UnacknowledgedDate, 
     UnacknowledgedId 
 FROM 
-    [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}] 
+    {_table} 
 WHERE 
     UnacknowledgedId = @UnacknowledgedId
-", new SqlParameter("@UnacknowledgedId", acknowledgementToken)).FirstOrDefaultAsync(cancellationToken);
+";
+
+                var message = await _dbContext.Database
+                    .SqlQueryRaw<Message>(selectSql, new SqlParameter("@UnacknowledgedId", acknowledgementToken)).FirstOrDefaultAsync(cancellationToken);
 
                 if (message == null)
                 {
                     return;
                 }
 
-                await _dbContext.Database.ExecuteSqlRawAsync($"DELETE FROM [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}] WHERE UnacknowledgedId = @UnacknowledgedId",
-                    [new SqlParameter("@UnacknowledgedId", acknowledgementToken)], cancellationToken);
+                var deleteSql = $"DELETE FROM {_table} WHERE UnacknowledgedId = @UnacknowledgedId";
+                var insertSql = $"INSERT INTO {_table} (MessageId, MessageBody) values (@MessageId, @MessageBody)";
 
-                await _dbContext.Database.ExecuteSqlRawAsync($"INSERT INTO [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}] (MessageId, MessageBody) values (@MessageId, @MessageBody)",
+                await _dbContext.Database.ExecuteSqlRawAsync(deleteSql, [new SqlParameter("@UnacknowledgedId", acknowledgementToken)], cancellationToken);
+
+                await _dbContext.Database.ExecuteSqlRawAsync(insertSql,
                     [
                         new SqlParameter("@MessageId", message.MessageId),
                         new SqlParameter("@MessageBody", message.MessageBody)
@@ -380,15 +404,15 @@ WHERE
 
         LogMessage.MessageReleased(_logger, Uri.Uri.Scheme, Uri.TransportName);
 
-        await _serviceBusOptions.MessageReleased.InvokeAsync(new(this, acknowledgementToken, pipeline), cancellationToken);
+        await _serviceBusOptions.MessageReleased.InvokeAsync(new(this, acknowledgementToken, context), cancellationToken);
     }
 
-    public async Task SendAsync(Stream stream, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task SendAsync(Stream stream, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         Guard.AgainstNull(stream);
 
-        var transportMessage = Guard.AgainstNull(Guard.AgainstNull(pipeline).State.GetTransportMessage());
-        var dbContextTransaction = pipeline.State.Get<IDbContextTransaction>(StateKeys.DbContextTransaction);
+        var transportMessage = Guard.AgainstNull(Guard.AgainstNull(context).GetTransportMessage());
+        var dbContextTransaction = context.Features.Get<OutboxTransactionFeature>()?.Transaction;
 
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -418,12 +442,14 @@ WHERE
 
         LogMessage.MessageEnqueued(_logger, Uri.Uri.Scheme, Uri.TransportName, transportMessage.MessageType, transportMessage.MessageId);
 
-        await _serviceBusOptions.MessageSent.InvokeAsync(new(this, stream, pipeline), cancellationToken);
+        await _serviceBusOptions.MessageSent.InvokeAsync(new(this, stream, context), cancellationToken);
         return;
 
         async Task InsertMessage(SqlServerQueueDbContext dbContext)
         {
-            await dbContext.Database.ExecuteSqlRawAsync($"INSERT INTO [{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}] (MessageId, MessageBody) values (@MessageId, @MessageBody)",
+            var sql = $"INSERT INTO {_table} (MessageId, MessageBody) values (@MessageId, @MessageBody)";
+
+            await dbContext.Database.ExecuteSqlRawAsync(sql,
                 [new SqlParameter("@MessageId", transportMessage.MessageId), new SqlParameter("@MessageBody", await stream.ToBytesAsync())], cancellationToken);
         }
     }
@@ -437,24 +463,31 @@ WHERE
 
         await _serviceBusOptions.TransportOperation.InvokeAsync(new(this, "[initialize/starting]"), cancellationToken);
 
-        await _dbContext.Database.ExecuteSqlRawAsync($@"
-IF (OBJECT_ID('{_sqlServerQueueOptions.Schema}.{Uri.TransportName}', 'U') IS NULL)
+        var sql = $@"
+IF (OBJECT_ID(@Table, 'U') IS NULL)
     RETURN;
 
 UPDATE
-	[{_sqlServerQueueOptions.Schema}].[{Uri.TransportName}] 
+	{_table} 
 SET
 	UnacknowledgedHash = null,
 	UnacknowledgedDate = null,
 	UnacknowledgedId = null
 WHERE 
 	UnacknowledgedHash = @UnacknowledgedHash
-", [new SqlParameter("@UnacknowledgedHash", _unacknowledgedHash)], cancellationToken);
+";
+
+        await _dbContext.Database.ExecuteSqlRawAsync(sql, [new SqlParameter("@Table", _table), new SqlParameter("@UnacknowledgedHash", _unacknowledgedHash)], cancellationToken);
 
         _initialized = true;
 
         LogMessage.Operation(_logger, Uri.Uri.Scheme, Uri.TransportName, "[initialize/completed]");
 
         await _serviceBusOptions.TransportOperation.InvokeAsync(new(this, "[initialize/completed]"), cancellationToken);
+    }
+
+    private static string QuoteName(string identifier)
+    {
+        return $"[{identifier.Replace("]", "]]")}]";
     }
 }

@@ -1,9 +1,9 @@
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper;
 
 public interface IBusPolicy
 {
-    MessageFailureAction EvaluateMessageHandlingFailure(IPipelineContext<PipelineFailed> pipelineContext);
-    MessageFailureAction EvaluateOutboxFailure(IPipelineContext<PipelineFailed> pipelineContext);
+    MessageFailureAction EvaluateMessageHandlingFailure(IMiddlewareContext<IMessageFailureState> context, Exception exception);
+    MessageFailureAction EvaluateOutboxFailure(IMiddlewareContext<IMessageFailureState> context, Exception exception);
 }

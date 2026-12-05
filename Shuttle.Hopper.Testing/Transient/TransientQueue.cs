@@ -1,5 +1,5 @@
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 using Shuttle.Streams;
 
 namespace Shuttle.Hopper.Testing;
@@ -62,7 +62,7 @@ public class TransientQueue : ITransport, ICreateTransport, IPurgeTransport
         }
     }
 
-    public async Task AcknowledgeAsync(object acknowledgementToken, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task AcknowledgeAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         var itemId = (int)acknowledgementToken;
 
@@ -86,10 +86,10 @@ public class TransientQueue : ITransport, ICreateTransport, IPurgeTransport
             Lock.Release();
         }
 
-        await _hopperOptions.MessageAcknowledged.InvokeAsync(new(this, acknowledgementToken, pipeline), cancellationToken);
+        await _hopperOptions.MessageAcknowledged.InvokeAsync(new(this, acknowledgementToken, context), cancellationToken);
     }
 
-    public async Task<ReceivedMessage?> ReceiveAsync(IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task<ReceivedMessage?> ReceiveAsync(IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         ReceivedMessage? result = null;
 
@@ -132,13 +132,13 @@ public class TransientQueue : ITransport, ICreateTransport, IPurgeTransport
 
         if (result != null)
         {
-            await _hopperOptions.MessageReceived.InvokeAsync(new(this, result, pipeline), cancellationToken);
+            await _hopperOptions.MessageReceived.InvokeAsync(new(this, result, context), cancellationToken);
         }
 
         return result;
     }
 
-    public async Task ReleaseAsync(object acknowledgementToken, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task ReleaseAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         var itemId = (int)acknowledgementToken;
 
@@ -169,10 +169,10 @@ public class TransientQueue : ITransport, ICreateTransport, IPurgeTransport
             Lock.Release();
         }
 
-        await _hopperOptions.MessageReleased.InvokeAsync(new(this, acknowledgementToken, pipeline), cancellationToken);
+        await _hopperOptions.MessageReleased.InvokeAsync(new(this, acknowledgementToken, context), cancellationToken);
     }
 
-    public async Task SendAsync(Stream stream, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task SendAsync(Stream stream, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         await Lock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -180,14 +180,14 @@ public class TransientQueue : ITransport, ICreateTransport, IPurgeTransport
         {
             _itemId++;
 
-            Queues[Uri.ToString()].Add(_itemId, new(_itemId, Guard.AgainstNull(pipeline.State.GetTransportMessage()), await stream.CopyAsync().ConfigureAwait(false)));
+            Queues[Uri.ToString()].Add(_itemId, new(_itemId, Guard.AgainstNull(context.GetTransportMessage()), await stream.CopyAsync().ConfigureAwait(false)));
         }
         finally
         {
             Lock.Release();
         }
 
-        await _hopperOptions.MessageSent.InvokeAsync(new(this, stream, pipeline), cancellationToken);
+        await _hopperOptions.MessageSent.InvokeAsync(new(this, stream, context), cancellationToken);
     }
 
     public TransportType Type { get; } = TransportType.Queue;

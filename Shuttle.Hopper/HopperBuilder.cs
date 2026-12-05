@@ -37,20 +37,13 @@ public class HopperBuilder(IServiceCollection services)
 
         Services.AddKeyedScoped<IProcessor>(serviceKey, (serviceProvider, _) =>
         {
-            var inboxMessagePipeline = serviceProvider.GetRequiredService<IInboxMessagePipeline>();
-            var busConfiguration = serviceProvider.GetRequiredService<IBusConfiguration>();
+            var inbox = serviceProvider.GetRequiredService<IBusConfiguration>().AdditionalInboxes[name];
             var inboxOptions = serviceProvider.GetRequiredService<IOptions<HopperOptions>>().Value.AdditionalInboxes[name];
+            var deferredMessageProcessorContext = inboxOptions.DeferredTransportUri != null
+                ? serviceProvider.GetRequiredKeyedService<IDeferredMessageProcessorContext>(deferredServiceKey)
+                : null;
 
-            // The pipeline constructor binds the primary inbox; the pipeline instance is scoped, so this is the same
-            // instance that the processor executes.
-            inboxMessagePipeline.State.BindInbox(busConfiguration.AdditionalInboxes[name], inboxOptions);
-
-            if (inboxOptions.DeferredTransportUri != null)
-            {
-                inboxMessagePipeline.State.SetDeferredMessageProcessorContext(serviceProvider.GetRequiredKeyedService<IDeferredMessageProcessorContext>(deferredServiceKey));
-            }
-
-            return new InboxProcessor(inboxMessagePipeline);
+            return new InboxProcessor(serviceProvider.GetRequiredService<IInboxMessageMiddleware>(), () => new(inbox, inboxOptions, deferredMessageProcessorContext));
         });
 
         Services.AddOptions<ProcessorIdleOptions>(serviceKey).Configure<IOptions<HopperOptions>>((options, hopperOptions) =>
@@ -72,11 +65,9 @@ public class HopperBuilder(IServiceCollection services)
 
         Services.AddKeyedScoped<IProcessor>(deferredServiceKey, (serviceProvider, _) =>
         {
-            var deferredMessagePipeline = serviceProvider.GetRequiredService<IDeferredMessagePipeline>();
+            var inbox = serviceProvider.GetRequiredService<IBusConfiguration>().AdditionalInboxes[name];
 
-            deferredMessagePipeline.State.BindDeferredInbox(serviceProvider.GetRequiredService<IBusConfiguration>().AdditionalInboxes[name], []);
-
-            return new DeferredMessageProcessor(deferredMessagePipeline, serviceProvider.GetRequiredKeyedService<IDeferredMessageProcessorContext>(deferredServiceKey));
+            return new DeferredMessageProcessor(serviceProvider.GetRequiredService<IDeferredMessageMiddleware>(), serviceProvider.GetRequiredKeyedService<IDeferredMessageProcessorContext>(deferredServiceKey), () => new(inbox, []));
         });
 
         Services.AddOptions<ProcessorIdleOptions>(deferredServiceKey).Configure<IOptions<HopperOptions>>((options, hopperOptions) =>
@@ -93,7 +84,7 @@ public class HopperBuilder(IServiceCollection services)
 
         if (!typeof(Task).IsAssignableFrom(returnType) && !typeof(ValueTask).IsAssignableFrom(returnType))
         {
-            throw new ApplicationException(Pipelines.Resources.AsyncDelegateRequiredException);
+            throw new ApplicationException(Resources.AsyncDelegateRequiredException);
         }
 
         var parameters = handler.Method.GetParameters();

@@ -17,10 +17,4 @@
     <ProjectReference Include="..\Shuttle.Hopper.SqlServer.Subscription\Shuttle.Hopper.SqlServer.Subscription.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Reference Include="Shuttle.Hopper">
-      <HintPath>C:\Users\me\.nuget\packages\shuttle.hopper\21.0.0\lib\net10.0\Shuttle.Hopper.dll</HintPath>
-    </Reference>
-  </ItemGroup>
-
 </Project>

@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper;
 
@@ -16,13 +16,13 @@ public class MessageHandlerInvoker(IContextMessageHandlerDelegateRegistry contex
     private readonly Dictionary<Type, MessageHandlerMethodInvoker> _directMessageHandlerMethodInvokers = new();
     private readonly SemaphoreSlim _lock = new(1, 1);
 
-    public async ValueTask<bool> InvokeAsync(IPipelineContext<HandleMessage> pipelineContext, CancellationToken cancellationToken = default)
+    public async ValueTask<bool> InvokeAsync(IMiddlewareContext<IInboxMessageState> context, CancellationToken cancellationToken = default)
     {
-        var state = Guard.AgainstNull(pipelineContext).Pipeline.State;
-        var message = Guard.AgainstNull(state.GetMessage());
+        var state = Guard.AgainstNull(context).State;
+        var message = Guard.AgainstNull(state.Message);
         var messageType = message.GetType();
-        var transportMessage = Guard.AgainstNull(state.GetTransportMessage());
-        var serviceProvider = pipelineContext.Pipeline.ServiceProvider;
+        var transportMessage = Guard.AgainstNull(state.TransportMessage);
+        var serviceProvider = context.ServiceProvider;
 
         var messageSenderContext = serviceProvider.GetRequiredService<IMessageSenderContext>();
         var messageSender = serviceProvider.GetRequiredService<IMessageSender>();
@@ -66,7 +66,7 @@ public class MessageHandlerInvoker(IContextMessageHandlerDelegateRegistry contex
                 _lock.Release();
             }
 
-            var handlerContext = await GetHandlerContextAsync(state, messageSender, messageType, message, cancellationToken);
+            var handlerContext = await GetHandlerContextAsync(context, messageSender, messageType, message, cancellationToken);
 
             await contextHandlerMethodInvoker.InvokeAsync(contextHandler, handlerContext, cancellationToken).ConfigureAwait(false);
 
@@ -117,7 +117,7 @@ public class MessageHandlerInvoker(IContextMessageHandlerDelegateRegistry contex
 
         if (_contextMessageHandlerDelegateRegistry.TryGetValue(messageType, out var contextHandlerDelegate))
         {
-            var handlerContext = await GetHandlerContextAsync(state, messageSender, messageType, message, cancellationToken);
+            var handlerContext = await GetHandlerContextAsync(context, messageSender, messageType, message, cancellationToken);
 
             await (Task)contextHandlerDelegate!.Handler.DynamicInvoke(contextHandlerDelegate.GetParameters(serviceProvider, handlerContext, cancellationToken))!;
 
@@ -134,7 +134,7 @@ public class MessageHandlerInvoker(IContextMessageHandlerDelegateRegistry contex
         return false;
     }
 
-    private async ValueTask<object> GetHandlerContextAsync(IState state, IMessageSender messageSender, Type messageType, object message, CancellationToken cancellationToken)
+    private async ValueTask<object> GetHandlerContextAsync(IMiddlewareContext<IInboxMessageState> context, IMessageSender messageSender, Type messageType, object message, CancellationToken cancellationToken)
     {
         HandlerContextConstructorInvoker? handlerContextConstructor;
 
@@ -154,9 +154,9 @@ public class MessageHandlerInvoker(IContextMessageHandlerDelegateRegistry contex
             _lock.Release();
         }
 
-        var handlerContext = handlerContextConstructor.CreateHandlerContext(messageSender, state, message);
+        var handlerContext = handlerContextConstructor.CreateHandlerContext(messageSender, context, message);
 
-        state.SetHandlerContext(handlerContext);
+        context.State.HandlerContext = handlerContext;
 
         return handlerContext;
     }

@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 using Shuttle.Threading;
 
 namespace Shuttle.Hopper.Tests;
@@ -41,19 +41,10 @@ public class BusControlFixture
 
         await using var serviceProvider = BuildServiceProvider(services =>
         {
-            services.Configure<PipelineOptions>(options =>
-            {
-                options.StageStarting += async (args, _) =>
-                {
-                    await Task.CompletedTask;
-
-                    // The "Final" stage runs after the thread pools have been started.
-                    if (args.Pipeline is IStartupPipeline && args.Pipeline.StageName.Equals("Final"))
-                    {
-                        throw new InvalidOperationException("[simulated startup failure]");
-                    }
-                };
-            });
+            // The failing middleware is added to the end of the startup middleware, i.e. after the thread pools have been started.
+            services.AddMiddleware()
+                .AddMiddleware<IFailStartupMiddleware, FailStartupMiddleware>()
+                .ConfigureMiddleware<StartupMiddleware>(definition => definition.Add<IFailStartupMiddleware>());
 
             services.Configure<ThreadingOptions>(options =>
             {
@@ -113,5 +104,15 @@ public class BusControlFixture
         configureServices(services);
 
         return services.BuildServiceProvider();
+    }
+
+    public interface IFailStartupMiddleware : IMiddleware<object>;
+
+    public class FailStartupMiddleware : IFailStartupMiddleware
+    {
+        public Task InvokeAsync(IMiddlewareContext<object> context, MiddlewareDelegate next, CancellationToken cancellationToken = default)
+        {
+            throw new InvalidOperationException("[simulated startup failure]");
+        }
     }
 }

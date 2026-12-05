@@ -30,7 +30,7 @@ public class DeferredProcessingFixture
 
                 options.DeferredMessageReturned += async (e, _) =>
                 {
-                    messagesReturned.Add(Guard.AgainstNull(e.Pipeline.State.GetTransportMessage()));
+                    messagesReturned.Add(Guard.AgainstNull(e.Context.GetTransportMessage()));
 
                     await Task.CompletedTask;
                 };

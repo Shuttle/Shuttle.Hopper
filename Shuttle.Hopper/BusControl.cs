@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Shuttle.Contract;
-using Shuttle.Pipelines;
 using Shuttle.Threading;
 
 namespace Shuttle.Hopper;
@@ -27,15 +26,16 @@ public class BusControl(IServiceScopeFactory serviceScopeFactory) : IBusControl
 
         using var serviceScope = Guard.AgainstNull(serviceScopeFactory).CreateScope();
 
-        var startupPipeline = serviceScope.ServiceProvider.GetRequiredService<IStartupPipeline>();
+        var startupMiddleware = serviceScope.ServiceProvider.GetRequiredService<IStartupMiddleware>();
+        var startupState = new StartupState();
 
         Started = true; // required for using Bus in OnStarted event
 
         try
         {
-            await startupPipeline.ExecuteAsync(_cancellationTokenSource.Token).ConfigureAwait(false);
+            await startupMiddleware.InvokeAsync(startupState, _cancellationTokenSource.Token).ConfigureAwait(false);
 
-            SetThreadPools(startupPipeline.State);
+            SetThreadPools(startupState);
 
             var busConfiguration = serviceScope.ServiceProvider.GetRequiredService<IBusConfiguration>();
 
@@ -47,7 +47,7 @@ public class BusControl(IServiceScopeFactory serviceScopeFactory) : IBusControl
             // The thread pools that were started before the failure would otherwise keep processing.
             await _cancellationTokenSource.CancelAsync();
 
-            SetThreadPools(startupPipeline.State);
+            SetThreadPools(startupState);
             DisposeThreadPools();
 
             Started = false;
@@ -58,12 +58,12 @@ public class BusControl(IServiceScopeFactory serviceScopeFactory) : IBusControl
         return this;
     }
 
-    private void SetThreadPools(IState state)
+    private void SetThreadPools(StartupState state)
     {
-        _inboxThreadPool = state.Get<IProcessorThreadPool>("InboxThreadPool");
-        _additionalInboxThreadPools = state.Get<List<IProcessorThreadPool>>("AdditionalInboxThreadPools") ?? [];
-        _outboxThreadPool = state.Get<IProcessorThreadPool>("OutboxThreadPool");
-        _deferredMessageThreadPool = state.Get<IProcessorThreadPool>("DeferredMessageThreadPool");
+        _inboxThreadPool = state.InboxThreadPool;
+        _additionalInboxThreadPools = state.AdditionalInboxThreadPools;
+        _outboxThreadPool = state.OutboxThreadPool;
+        _deferredMessageThreadPool = state.DeferredMessageThreadPool;
     }
 
     private void DisposeThreadPools()
@@ -99,9 +99,9 @@ public class BusControl(IServiceScopeFactory serviceScopeFactory) : IBusControl
         {
             using var serviceScope = Guard.AgainstNull(serviceScopeFactory).CreateScope();
 
-            var shutdownPipeline = serviceScope.ServiceProvider.GetRequiredService<IShutdownPipeline>();
+            var shutdownMiddleware = serviceScope.ServiceProvider.GetRequiredService<IShutdownMiddleware>();
 
-            await shutdownPipeline.ExecuteAsync(CancellationToken.None).ConfigureAwait(false);
+            await shutdownMiddleware.InvokeAsync(new(), CancellationToken.None).ConfigureAwait(false);
         }
         catch (ObjectDisposedException)
         {

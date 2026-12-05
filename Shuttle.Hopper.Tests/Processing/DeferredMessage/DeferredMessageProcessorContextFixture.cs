@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Options;
+using Moq;
 using NUnit.Framework;
-using Shuttle.Pipelines;
 
 namespace Shuttle.Hopper.Tests;
 
@@ -31,10 +31,10 @@ public class DeferredMessageProcessorContextFixture
         Assert.That(deferredMessageProcessorContext.CheckpointMessageId, Is.EqualTo(Guid.Empty));
         Assert.That(deferredMessageProcessorContext.IgnoreUntil, Is.GreaterThan(now));
 
-        var state = new State();
+        var state = MiddlewareFixture.CreateDeferredMessageState(new Mock<ITransport>().Object, new Mock<ITransport>().Object);
 
-        state.SetReceivedMessage(new(Stream.Null, "ack-token"));
-        state.SetTransportMessage(transportMessageA);
+        state.ReceivedMessage = new(Stream.Null, "ack-token");
+        state.TransportMessage = transportMessageA;
 
         var result = await deferredMessageProcessorContext.GetResultAsync(state);
 
@@ -43,7 +43,7 @@ public class DeferredMessageProcessorContextFixture
         Assert.That(deferredMessageProcessorContext.CheckpointMessageId, Is.EqualTo(transportMessageA.MessageId));
         Assert.That(deferredMessageProcessorContext.IgnoreUntil, Is.GreaterThan(now));
 
-        state.SetTransportMessage(transportMessageB);
+        state.TransportMessage = transportMessageB;
 
         result = await deferredMessageProcessorContext.GetResultAsync(state);
 
@@ -52,7 +52,7 @@ public class DeferredMessageProcessorContextFixture
         Assert.That(deferredMessageProcessorContext.CheckpointMessageId, Is.EqualTo(transportMessageA.MessageId));
         Assert.That(deferredMessageProcessorContext.IgnoreUntil, Is.GreaterThan(now));
 
-        state.SetTransportMessage(transportMessageC);
+        state.TransportMessage = transportMessageC;
 
         result = await deferredMessageProcessorContext.GetResultAsync(state);
 
@@ -61,7 +61,7 @@ public class DeferredMessageProcessorContextFixture
         Assert.That(deferredMessageProcessorContext.CheckpointMessageId, Is.EqualTo(transportMessageA.MessageId));
         Assert.That(deferredMessageProcessorContext.IgnoreUntil, Is.GreaterThan(now));
 
-        state.SetTransportMessage(transportMessageA);
+        state.TransportMessage = transportMessageA;
 
         result = await deferredMessageProcessorContext.GetResultAsync(state);
 
@@ -93,7 +93,7 @@ public class DeferredMessageProcessorContextFixture
         await deferredMessageProcessorContext.MessageDeferredAsync(ignoreUntil);
 
         // The scan then completes without having found anything.
-        var result = await deferredMessageProcessorContext.GetResultAsync(new State());
+        var result = await deferredMessageProcessorContext.GetResultAsync(MiddlewareFixture.CreateDeferredMessageState(new Mock<ITransport>().Object, new Mock<ITransport>().Object));
 
         Assert.That(result, Is.True);
         Assert.That(deferredMessageProcessorContext.NextProcessingAt, Is.LessThanOrEqualTo(ignoreUntil), $"The deferred message would only be processed at '{deferredMessageProcessorContext.NextProcessingAt:O}' rather than at '{ignoreUntil:O}', so it is delayed by up to the reset interval of '{resetInterval}'.");

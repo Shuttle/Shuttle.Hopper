@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper.SqlServer.Subscription;
 
@@ -20,8 +21,11 @@ public static class HopperBuilderExtensions
             services.AddSingleton<IValidateOptions<SqlServerSubscriptionOptions>, SqlServerSubscriptionOptionsValidator>();
 
             services.AddSingleton<ISubscriptionQuery, SubscriptionQuery>();
-            services.AddSingleton<SubscriptionObserver>();
-            services.AddHostedService<SubscriptionHostedService>();
+
+            // Runs once the processor thread pools have been started, as the last part of starting the bus.
+            services.AddMiddleware()
+                .AddMiddleware<ISubscriptionMiddleware, SubscriptionMiddleware>()
+                .ConfigureMiddleware<StartupMiddleware>(definition => definition.Add<ISubscriptionMiddleware>());
 
             services.AddDbContextFactory<SqlServerSubscriptionDbContext>((serviceProvider, dbContextFactoryBuilder) =>
             {

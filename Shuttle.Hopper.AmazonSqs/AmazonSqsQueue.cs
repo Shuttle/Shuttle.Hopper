@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Shuttle.Contract;
 using Shuttle.Streams;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper.AmazonSqs;
 
@@ -183,7 +183,7 @@ public class AmazonSqsQueue : ITransport, ICreateTransport, IDeleteTransport, IP
 
     public TransportUri Uri { get; }
 
-    public async Task AcknowledgeAsync(object acknowledgementToken, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task AcknowledgeAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         Guard.AgainstNull(acknowledgementToken);
 
@@ -214,15 +214,15 @@ public class AmazonSqsQueue : ITransport, ICreateTransport, IDeleteTransport, IP
 
         LogMessage.MessageAcknowledged(_logger, Uri.Uri.Scheme, Uri.TransportName);
 
-        await _hopperOptions.MessageAcknowledged.InvokeAsync(new(this, acknowledgementToken, pipeline), cancellationToken);
+        await _hopperOptions.MessageAcknowledged.InvokeAsync(new(this, acknowledgementToken, context), cancellationToken);
     }
 
-    public async Task SendAsync(Stream stream, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task SendAsync(Stream stream, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        ArgumentNullException.ThrowIfNull(pipeline);
+        ArgumentNullException.ThrowIfNull(context);
 
-        var transportMessage = Guard.AgainstNull(pipeline.State.GetTransportMessage());
+        var transportMessage = Guard.AgainstNull(context.GetTransportMessage());
 
         if (!_initialized)
         {
@@ -244,12 +244,12 @@ public class AmazonSqsQueue : ITransport, ICreateTransport, IDeleteTransport, IP
 
         LogMessage.MessageEnqueued(_logger, Uri.Uri.Scheme, Uri.TransportName, transportMessage.MessageType, transportMessage.MessageId);
 
-        await _hopperOptions.MessageSent.InvokeAsync(new(this, stream, pipeline), cancellationToken);
+        await _hopperOptions.MessageSent.InvokeAsync(new(this, stream, context), cancellationToken);
     }
 
     public TransportType Type => TransportType.Queue;
 
-    public async Task<ReceivedMessage?> ReceiveAsync(IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task<ReceivedMessage?> ReceiveAsync(IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         if (!_initialized)
         {
@@ -299,7 +299,7 @@ public class AmazonSqsQueue : ITransport, ICreateTransport, IDeleteTransport, IP
         {
             LogMessage.MessageReceived(_logger, Uri.Uri.Scheme, Uri.TransportName);
 
-            await _hopperOptions.MessageReceived.InvokeAsync(new(this, receivedMessage, pipeline), cancellationToken);
+            await _hopperOptions.MessageReceived.InvokeAsync(new(this, receivedMessage, context), cancellationToken);
         }
 
         return receivedMessage;
@@ -352,7 +352,7 @@ public class AmazonSqsQueue : ITransport, ICreateTransport, IDeleteTransport, IP
         return result;
     }
 
-    public async Task ReleaseAsync(object acknowledgementToken, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task ReleaseAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         Guard.AgainstNull(acknowledgementToken);
 
@@ -386,7 +386,7 @@ public class AmazonSqsQueue : ITransport, ICreateTransport, IDeleteTransport, IP
 
         LogMessage.MessageReleased(_logger, Uri.Uri.Scheme, Uri.TransportName);
 
-        await _hopperOptions.MessageReleased.InvokeAsync(new(this, acknowledgementToken, pipeline), cancellationToken);
+        await _hopperOptions.MessageReleased.InvokeAsync(new(this, acknowledgementToken, context), cancellationToken);
     }
 
     private async Task GetQueueUrl(CancellationToken cancellationToken)

@@ -3,16 +3,18 @@ using Shuttle.Threading;
 
 namespace Shuttle.Hopper;
 
-public class OutboxProcessor(IOutboxPipeline outboxPipeline) : IProcessor
+/// <param name="createState">Creates the state of each invocation, which binds the outbox that is processed.</param>
+public class OutboxProcessor(IOutboxMiddleware outboxMiddleware, Func<OutboxState> createState) : IProcessor
 {
+    private readonly Func<OutboxState> _createState = Guard.AgainstNull(createState);
+    private readonly IOutboxMiddleware _outboxMiddleware = Guard.AgainstNull(outboxMiddleware);
+
     public async ValueTask<bool> ExecuteAsync(CancellationToken cancellationToken = default)
     {
-        Guard.AgainstNull(outboxPipeline);
+        var state = _createState();
 
-        outboxPipeline.State.ResetReceivedMessage();
+        await _outboxMiddleware.InvokeAsync(state, cancellationToken).ConfigureAwait(false);
 
-        await outboxPipeline.ExecuteAsync(cancellationToken).ConfigureAwait(false);
-
-        return outboxPipeline.State.HasReceivedMessage();
+        return state.ReceivedMessage != null;
     }
 }

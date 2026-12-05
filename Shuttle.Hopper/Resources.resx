@@ -238,7 +238,7 @@
     <comment>0 = mode, 1 = stop method name</comment>
   </data>
   <data name="MessageNotHandledMissingErrorTransportFailure" xml:space="preserve">
-    <value>No handler has been registered for message type '{0}'.  The message (id '{1}') could not be moved to the error transport as no error transport has been set in the pipeline state.</value>
+    <value>No handler has been registered for message type '{0}'.  The message (id '{1}') could not be moved to the error transport as no error transport has been set in the middleware state.</value>
     <comment>0 = full type name of the discarded message, 1= message id</comment>
   </data>
   <data name="HandlerContextConstructorMissingException" xml:space="preserve">
@@ -261,7 +261,7 @@
     <comment>0 = message handler type name</comment>
   </data>
   <data name="MessageNotHandledMissingWorkTransportFailure" xml:space="preserve">
-    <value>No handler has been registered for message type '{0}'.  Cannot find the work transport in the pipeline state.</value>
+    <value>No handler has been registered for message type '{0}'.  Cannot find the work transport in the middleware state.</value>
   </data>
   <data name="MessageContextTransportMessageException" xml:space="preserve">
     <value>TransportMessage has already been set and cannot be modified.</value>
@@ -293,5 +293,8 @@
   <data name="SendToInboxException" xml:space="preserve">
     <value>Cannot send the message to inbox '{0}' as no additional inbox with that name has been configured.</value>
     <comment>0 = inbox name</comment>
+  </data>
+  <data name="AsyncDelegateRequiredException" xml:space="preserve">
+    <value>Mapped delegates have to be async.</value>
   </data>
 </root>

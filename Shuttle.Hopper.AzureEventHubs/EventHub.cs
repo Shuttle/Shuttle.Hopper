@@ -11,7 +11,7 @@ using Shuttle.Streams;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper.AzureEventHubs;
 
@@ -111,7 +111,7 @@ public class EventHub : ITransport, IPurgeTransport, IDisposable
         }
     }
 
-    public async Task AcknowledgeAsync(object acknowledgementToken, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task AcknowledgeAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         if (Guard.AgainstNull(acknowledgementToken) is not ProcessEventArgs args)
         {
@@ -174,12 +174,12 @@ public class EventHub : ITransport, IPurgeTransport, IDisposable
         }
     }
 
-    public async Task SendAsync(Stream stream, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task SendAsync(Stream stream, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        ArgumentNullException.ThrowIfNull(pipeline);
+        ArgumentNullException.ThrowIfNull(context);
 
-        var transportMessage = Guard.AgainstNull(pipeline.State.GetTransportMessage());
+        var transportMessage = Guard.AgainstNull(context.GetTransportMessage());
 
         await _lock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
 
@@ -199,12 +199,12 @@ public class EventHub : ITransport, IPurgeTransport, IDisposable
 
         LogMessage.MessageEnqueued(_logger, Uri.Uri.Scheme, Uri.TransportName, transportMessage.MessageType, transportMessage.MessageId);
 
-        await _hopperOptions.MessageSent.InvokeAsync(new(this, stream, pipeline), cancellationToken);
+        await _hopperOptions.MessageSent.InvokeAsync(new(this, stream, context), cancellationToken);
     }
 
     public TransportType Type => TransportType.Stream;
 
-    public async Task<ReceivedMessage?> ReceiveAsync(IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task<ReceivedMessage?> ReceiveAsync(IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         if (!_eventHubOptions.ProcessEvents)
         {
@@ -230,7 +230,7 @@ public class EventHub : ITransport, IPurgeTransport, IDisposable
         {
             LogMessage.MessageReceived(_logger, Uri.Uri.Scheme, Uri.TransportName);
 
-            await _hopperOptions.MessageReceived.InvokeAsync(new(this, receivedMessage, pipeline), cancellationToken);
+            await _hopperOptions.MessageReceived.InvokeAsync(new(this, receivedMessage, context), cancellationToken);
         }
 
         return receivedMessage;
@@ -348,7 +348,7 @@ public class EventHub : ITransport, IPurgeTransport, IDisposable
         await _hopperOptions.TransportOperation.InvokeAsync(new(this, "[purge/completed]"), cancellationToken);
     }
 
-    public async Task ReleaseAsync(object acknowledgementToken, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task ReleaseAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         if (Guard.AgainstNull(acknowledgementToken) is not ProcessEventArgs args)
         {
@@ -368,6 +368,6 @@ public class EventHub : ITransport, IPurgeTransport, IDisposable
 
         LogMessage.MessageReleased(_logger, Uri.Uri.Scheme, Uri.TransportName);
 
-        await _hopperOptions.MessageReleased.InvokeAsync(new(this, acknowledgementToken, pipeline), cancellationToken);
+        await _hopperOptions.MessageReleased.InvokeAsync(new(this, acknowledgementToken, context), cancellationToken);
     }
 }

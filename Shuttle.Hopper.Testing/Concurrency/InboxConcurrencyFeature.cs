@@ -2,45 +2,49 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper.Testing;
 
-public class InboxConcurrencyFeature : IPipelineObserver<MessageReceived>, IDisposable
+/// <summary>
+///     Records the date/time at which each message is received by the inbox, i.e. when the middleware that follows the
+///     `IReceiveWorkMessageMiddleware` starts.
+/// </summary>
+public class InboxConcurrencyFeature : IDisposable
 {
     private readonly List<DateTimeOffset> _datesAfterGetMessage = [];
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly ILogger<InboxConcurrencyFeature> _logger;
+    private readonly MiddlewareOptions _middlewareOptions;
     private DateTimeOffset _firstMessageReceivedDate = DateTimeOffset.MinValue;
-    private readonly PipelineOptions _pipelineOptions;
 
-    public InboxConcurrencyFeature(IOptions<PipelineOptions> pipelineOptions, ILogger<InboxConcurrencyFeature>? logger = null)
+    public InboxConcurrencyFeature(IOptions<MiddlewareOptions> middlewareOptions, ILogger<InboxConcurrencyFeature>? logger = null)
     {
         _logger = logger ?? NullLogger<InboxConcurrencyFeature>.Instance;
-        _pipelineOptions = Guard.AgainstNull(Guard.AgainstNull(pipelineOptions).Value);
+        _middlewareOptions = Guard.AgainstNull(Guard.AgainstNull(middlewareOptions).Value);
 
-        _pipelineOptions.PipelineStarting += PipelineStarting;
-    }
-
-    private Task PipelineStarting(PipelineEventArgs eventArgs, CancellationToken cancellationToken)
-    {
-        if (eventArgs.Pipeline.GetType() == typeof(InboxMessagePipeline))
-        {
-            eventArgs.Pipeline.AddObserver(this);
-        }
-
-        return Task.CompletedTask;
+        _middlewareOptions.MiddlewareStarting += MiddlewareStarting;
     }
 
     public int OnAfterGetMessageCount => _datesAfterGetMessage.Count;
+
+    public void Dispose()
+    {
+        _middlewareOptions.MiddlewareStarting -= MiddlewareStarting;
+    }
 
     public bool AllMessagesReceivedWithinTimespan(TimeSpan expectedCompletionTimeSpan)
     {
         return _datesAfterGetMessage.All(dateTime => dateTime.Subtract(_firstMessageReceivedDate) <= expectedCompletionTimeSpan);
     }
 
-    public async Task ExecuteAsync(IPipelineContext<MessageReceived> pipelineContext, CancellationToken cancellationToken = default)
+    private async Task MiddlewareStarting(MiddlewareEventArgs eventArgs, CancellationToken cancellationToken)
     {
+        if (eventArgs.Context.MiddlewareType != typeof(InboxMessageMiddleware) || eventArgs.MiddlewareType != typeof(IDeserializeTransportMessageMiddleware))
+        {
+            return;
+        }
+
         await _lock.WaitAsync(cancellationToken);
 
         try
@@ -62,12 +66,5 @@ public class InboxConcurrencyFeature : IPipelineObserver<MessageReceived>, IDisp
         {
             _lock.Release();
         }
-
-        await Task.CompletedTask.ConfigureAwait(false);
-    }
-
-    public void Dispose()
-    {
-        _pipelineOptions.PipelineStarting -= PipelineStarting;
     }
 }

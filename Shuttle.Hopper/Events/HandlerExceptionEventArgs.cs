@@ -1,9 +1,9 @@
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper;
 
-public class HandlerExceptionEventArgs(TransportMessage transportMessage, object message, Exception exception, IPipeline pipeline)
-    : PipelineEventArgs(pipeline)
+public class HandlerExceptionEventArgs(TransportMessage transportMessage, object message, Exception exception, IMiddlewareContext context)
+    : MiddlewareContextEventArgs(context)
 {
     public Exception Exception { get; } = exception;
     public object Message { get; } = message;

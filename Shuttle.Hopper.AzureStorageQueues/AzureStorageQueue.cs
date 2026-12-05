@@ -5,7 +5,7 @@ using Azure.Storage.Queues.Models;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 using Shuttle.Streams;
 
 namespace Shuttle.Hopper.AzureStorageQueues;
@@ -180,7 +180,7 @@ public class AzureStorageQueue : ITransport, ICreateTransport, IDeleteTransport,
         return result;
     }
 
-    public async Task<ReceivedMessage?> ReceiveAsync(IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task<ReceivedMessage?> ReceiveAsync(IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -218,13 +218,13 @@ public class AzureStorageQueue : ITransport, ICreateTransport, IDeleteTransport,
         {
             LogMessage.MessageReceived(_logger, Uri.Uri.Scheme, Uri.TransportName);
 
-            await _hopperOptions.MessageReceived.InvokeAsync(new(this, receivedMessage, pipeline), cancellationToken);
+            await _hopperOptions.MessageReceived.InvokeAsync(new(this, receivedMessage, context), cancellationToken);
         }
 
         return receivedMessage;
     }
 
-    public async Task ReleaseAsync(object acknowledgementToken, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task ReleaseAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         if (Guard.AgainstNull(acknowledgementToken) is not AcknowledgementToken data)
         {
@@ -247,13 +247,13 @@ public class AzureStorageQueue : ITransport, ICreateTransport, IDeleteTransport,
 
         LogMessage.MessageReleased(_logger, Uri.Uri.Scheme, Uri.TransportName);
 
-        await _hopperOptions.MessageReleased.InvokeAsync(new(this, acknowledgementToken, pipeline), cancellationToken);
+        await _hopperOptions.MessageReleased.InvokeAsync(new(this, acknowledgementToken, context), cancellationToken);
     }
 
     public TransportUri Uri { get; }
 
 
-    public async Task AcknowledgeAsync(object acknowledgementToken, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task AcknowledgeAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         if (Guard.AgainstNull(acknowledgementToken) is not AcknowledgementToken data)
         {
@@ -275,15 +275,15 @@ public class AzureStorageQueue : ITransport, ICreateTransport, IDeleteTransport,
 
         LogMessage.MessageAcknowledged(_logger, Uri.Uri.Scheme, Uri.TransportName);
 
-        await _hopperOptions.MessageAcknowledged.InvokeAsync(new(this, acknowledgementToken, pipeline), cancellationToken);
+        await _hopperOptions.MessageAcknowledged.InvokeAsync(new(this, acknowledgementToken, context), cancellationToken);
     }
 
-    public async Task SendAsync(Stream stream, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task SendAsync(Stream stream, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        ArgumentNullException.ThrowIfNull(pipeline);
+        ArgumentNullException.ThrowIfNull(context);
 
-        var transportMessage = Guard.AgainstNull(pipeline.State.GetTransportMessage());
+        var transportMessage = Guard.AgainstNull(context.GetTransportMessage());
 
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -298,7 +298,7 @@ public class AzureStorageQueue : ITransport, ICreateTransport, IDeleteTransport,
 
         LogMessage.MessageEnqueued(_logger, Uri.Uri.Scheme, Uri.TransportName, transportMessage.MessageType, transportMessage.MessageId);
 
-        await _hopperOptions.MessageSent.InvokeAsync(new(this, stream, pipeline), cancellationToken);
+        await _hopperOptions.MessageSent.InvokeAsync(new(this, stream, context), cancellationToken);
     }
 
     public TransportType Type => TransportType.Queue;

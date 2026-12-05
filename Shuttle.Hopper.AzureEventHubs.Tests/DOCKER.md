@@ -29,7 +29,7 @@ docker run -d --name azurite --network development -p 10000:10000 -p 10001:10001
 Then run `eventhubs-emulator.cmd` (Windows), or the equivalent from this folder:
 
 ```bash
-docker run -d --name eventhubs-emulator --network development -p 5672:5672 -p 9092:9092 -p 5300:5300 -v "$(pwd)/Config.json:/Eventhubs_Emulator/ConfigFiles/Config.json" -e BLOB_SERVER=azurite -e METADATA_SERVER=azurite -e ACCEPT_EULA=Y mcr.microsoft.com/azure-messaging/eventhubs-emulator:latest
+docker run -d --name eventhubs-emulator --network development -p 5672:5672 -p 19092:9092 -p 5300:5300 -v "$(pwd)/Config.json:/Eventhubs_Emulator/ConfigFiles/Config.json" -e BLOB_SERVER=azurite -e METADATA_SERVER=azurite -e ACCEPT_EULA=Y mcr.microsoft.com/azure-messaging/eventhubs-emulator:latest
 ```
 
 Clean up:
@@ -44,4 +44,5 @@ docker network rm development
 Create the `eh-shuttle-hopper` blob container in Azurite (for example using
 [Azure Storage Explorer](https://azure.microsoft.com/en-us/products/storage/storage-explorer)) before running the fixtures.
 
-> Port `5672` clashes with RabbitMQ and port `9092` with Kafka; stop those containers first.
+> Port `5672` clashes with RabbitMQ; stop that container first. The emulator's Kafka endpoint is published on host port
+> `19092` so that it does not clash with a Kafka broker on `9092`.

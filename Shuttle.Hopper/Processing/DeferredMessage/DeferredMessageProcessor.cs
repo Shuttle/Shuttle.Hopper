@@ -3,9 +3,12 @@ using Shuttle.Threading;
 
 namespace Shuttle.Hopper;
 
-public class DeferredMessageProcessor(IDeferredMessagePipeline deferredMessagePipeline, IDeferredMessageProcessorContext deferredMessageProcessorContext)
+/// <param name="createState">Creates the state of each invocation, which binds the inbox whose deferred transport is processed.</param>
+public class DeferredMessageProcessor(IDeferredMessageMiddleware deferredMessageMiddleware, IDeferredMessageProcessorContext deferredMessageProcessorContext, Func<DeferredMessageState> createState)
     : IProcessor
 {
+    private readonly Func<DeferredMessageState> _createState = Guard.AgainstNull(createState);
+    private readonly IDeferredMessageMiddleware _deferredMessageMiddleware = Guard.AgainstNull(deferredMessageMiddleware);
     private readonly IDeferredMessageProcessorContext _deferredMessageProcessorContext = Guard.AgainstNull(deferredMessageProcessorContext);
 
     public static string GetServiceKey(string inboxName)
@@ -20,14 +23,10 @@ public class DeferredMessageProcessor(IDeferredMessagePipeline deferredMessagePi
             return false;
         }
 
-        Guard.AgainstNull(deferredMessagePipeline);
+        var state = _createState();
 
-        deferredMessagePipeline.State.ResetReceivedMessage();
-        deferredMessagePipeline.State.ResetDeferredMessageReturned();
-        deferredMessagePipeline.State.SetTransportMessage(null);
+        await _deferredMessageMiddleware.InvokeAsync(state, cancellationToken).ConfigureAwait(false);
 
-        await deferredMessagePipeline.ExecuteAsync(cancellationToken).ConfigureAwait(false);
-
-        return await _deferredMessageProcessorContext.GetResultAsync(deferredMessagePipeline.State, cancellationToken);
+        return await _deferredMessageProcessorContext.GetResultAsync(state, cancellationToken).ConfigureAwait(false);
     }
 }

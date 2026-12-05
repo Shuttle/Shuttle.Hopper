@@ -5,7 +5,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />
     <PackageReference Include="RabbitMQ.Client" Version="7.2.2" />
-    <PackageReference Include="Shuttle.Hopper.Testing" Version="22.1.1" />
+    <ProjectReference Include="..\Shuttle.Hopper.Testing\Shuttle.Hopper.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

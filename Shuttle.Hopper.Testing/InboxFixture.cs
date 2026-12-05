@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 using Shuttle.Reflection;
 using Shuttle.Serialization;
 using Shuttle.Threading;
@@ -13,40 +13,57 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Shuttle.Hopper.Testing;
 
-public class ThroughputObserver : IPipelineObserver<MessageAcknowledged>
+/// <summary>
+///     Counts the messages that the inbox has acknowledged, i.e. handled successfully.
+/// </summary>
+public class ThroughputObserver
 {
-    private readonly SemaphoreSlim _lock = new(1, 1);
+    private int _handledMessageCount;
 
-    public int HandledMessageCount { get; private set; }
+    public int HandledMessageCount => _handledMessageCount;
 
-    public async Task ExecuteAsync(IPipelineContext<MessageAcknowledged> pipelineContext, CancellationToken cancellationToken = default)
+    public Task MiddlewareCompletedAsync(MiddlewareEventArgs eventArgs, CancellationToken cancellationToken = default)
     {
-        await _lock.WaitAsync(cancellationToken);
+        if (eventArgs.Context.MiddlewareType == typeof(InboxMessageMiddleware) && eventArgs.MiddlewareType == typeof(IAcknowledgeMessageMiddleware))
+        {
+            Interlocked.Increment(ref _handledMessageCount);
+        }
 
-        try
-        {
-            HandledMessageCount++;
-        }
-        finally
-        {
-            _lock.Release();
-        }
+        return Task.CompletedTask;
     }
 }
 
-public class InboxMessagePipelineObserver(ILogger<InboxFixture>? logger = null) : IPipelineObserver<PipelineFailed>
+/// <summary>
+///     Records that an inbox invocation failed and that the failure has been handled, i.e. the invocation was aborted by
+///     the `IReceiveFailureMiddleware`.
+/// </summary>
+public class InboxMessageFailureObserver(ILogger<InboxFixture>? logger = null)
 {
     private readonly ILogger<InboxFixture> _logger = logger ?? NullLogger<InboxFixture>.Instance;
+    private IMiddlewareContext? _failedContext;
 
-    public bool HasReceivedPipelineException { get; private set; }
+    public bool HasReceivedException { get; private set; }
 
-    public async Task ExecuteAsync(IPipelineContext<PipelineFailed> pipelineContext, CancellationToken cancellationToken = default)
+    public Task MiddlewareFailedAsync(MiddlewareExceptionEventArgs eventArgs, CancellationToken cancellationToken = default)
     {
-        HasReceivedPipelineException = true;
+        if (eventArgs.Context.MiddlewareType == typeof(InboxMessageMiddleware))
+        {
+            _failedContext = eventArgs.Context;
+        }
 
-        _logger.LogInformation($"[OnPipelineException] : {nameof(HasReceivedPipelineException)} = 'true'");
+        return Task.CompletedTask;
+    }
 
-        await Task.CompletedTask.ConfigureAwait(false);
+    public Task MiddlewareAbortedAsync(MiddlewareEventArgs eventArgs, CancellationToken cancellationToken = default)
+    {
+        if (eventArgs.Context.MiddlewareType == typeof(InboxMessageMiddleware) && ReferenceEquals(eventArgs.Context, _failedContext))
+        {
+            HasReceivedException = true;
+
+            _logger.LogInformation($"[OnInboxMessageFailure] : {nameof(HasReceivedException)} = 'true'");
+        }
+
+        return Task.CompletedTask;
     }
 }
 
@@ -73,13 +90,13 @@ public abstract class InboxFixture : IntegrationFixture
         .AddMessageHandlersFrom(Assembly.GetExecutingAssembly());
     }
 
-    private static async Task<ReceivedMessage?> WaitForMessageAsync(ITransport transport, IPipeline pipeline, DateTimeOffset timeout)
+    private static async Task<ReceivedMessage?> WaitForMessageAsync(ITransport transport, IMiddlewareContext middlewareContext, DateTimeOffset timeout)
     {
         ReceivedMessage? message = null;
 
         while (message == null && DateTimeOffset.UtcNow < timeout)
         {
-            message = await transport.ReceiveAsync(pipeline).ConfigureAwait(false);
+            message = await transport.ReceiveAsync(middlewareContext).ConfigureAwait(false);
 
             if (message == null)
             {
@@ -117,7 +134,7 @@ public abstract class InboxFixture : IntegrationFixture
 
         var serviceProvider = await services.BuildServiceProvider().StartHostedServicesAsync().ConfigureAwait(false);
 
-        var transportMessagePipeline = serviceProvider.GetRequiredService<ITransportMessagePipeline>();
+        var middlewareContext = serviceProvider.CreateMiddlewareContext();
         var serializer = serviceProvider.GetRequiredService<ISerializer>();
         var feature = serviceProvider.GetRequiredService<InboxConcurrencyFeature>();
         var logger = serviceProvider.GetLogger<InboxFixture>();
@@ -165,20 +182,20 @@ public abstract class InboxFixture : IntegrationFixture
 
             for (var i = 0; i < threadCount; i++)
             {
-                await transportMessagePipeline.ExecuteAsync(new ConcurrentCommand { MessageIndex = i }, builder =>
+                middlewareContext.State.TransportMessage = await serviceProvider.CreateTransportMessageAsync(new ConcurrentCommand { MessageIndex = i }, builder =>
                 {
                     builder.WithRecipient(busConfiguration.Inbox.WorkTransport);
                 }).ConfigureAwait(false);
 
-                var transportMessage = transportMessagePipeline.State.GetTransportMessage()!;
+                var transportMessage = middlewareContext.State.TransportMessage!;
 
-                await busConfiguration.Inbox.WorkTransport.SendAsync(await serializer.SerializeAsync(transportMessage).ConfigureAwait(false), transportMessagePipeline).ConfigureAwait(false);
+                await busConfiguration.Inbox.WorkTransport.SendAsync(await serializer.SerializeAsync(transportMessage).ConfigureAwait(false), middlewareContext).ConfigureAwait(false);
             }
 
             var timeout = DateTimeOffset.UtcNow.Add(timeoutTimeSpan ?? expectedCompletionTimeSpan.Add(TimeSpan.FromSeconds(5)));
             var timedOut = false;
 
-            logger.LogInformation($"[TestInboxConcurrency] : waiting till {timeout:O} for all pipelines to become idle");
+            logger.LogInformation($"[TestInboxConcurrency] : waiting till {timeout:O} for all processors to become idle");
 
             await busControl.StartAsync().ConfigureAwait(false);
 
@@ -188,7 +205,7 @@ public abstract class InboxFixture : IntegrationFixture
                 timedOut = DateTimeOffset.UtcNow >= timeout;
             }
 
-            Assert.That(timedOut, Is.False, $"[TIMEOUT] : All pipelines did not become idle before {timeout:O} / idle threads = {managedThreadIds.Count}");
+            Assert.That(timedOut, Is.False, $"[TIMEOUT] : All processors did not become idle before {timeout:O} / idle threads = {managedThreadIds.Count}");
         }
         finally
         {
@@ -228,7 +245,7 @@ public abstract class InboxFixture : IntegrationFixture
         var logger = serviceProvider.GetLogger<InboxFixture>();
         var transportService = serviceProvider.CreateTransportService();
 
-        var messageType = Guard.AgainstEmpty(typeof(ReceivePipelineCommand).FullName);
+        var messageType = Guard.AgainstEmpty(typeof(ReceiveMiddlewareCommand).FullName);
 
         await ConfigureTransportsAsync(transportService, transportUriFormat, true).ConfigureAwait(false);
 
@@ -241,7 +258,7 @@ public abstract class InboxFixture : IntegrationFixture
 
             var ignoreTillDate = DateTimeOffset.UtcNow.Add(deferDurationValue);
 
-            var transportMessage = await bus.SendAsync(new ReceivePipelineCommand(),
+            var transportMessage = await bus.SendAsync(new ReceiveMiddlewareCommand(),
                 builder =>
                 {
                     builder
@@ -287,38 +304,31 @@ public abstract class InboxFixture : IntegrationFixture
         var busControl = serviceProvider.GetRequiredService<IBusControl>();
         var busConfiguration = serviceProvider.GetRequiredService<IBusConfiguration>();
         var logger = serviceProvider.GetLogger<InboxFixture>();
-        var pipelineOptions = serviceProvider.GetRequiredService<IOptions<PipelineOptions>>();
-        var transportMessagePipeline = serviceProvider.GetRequiredService<ITransportMessagePipeline>();
+        var middlewareOptions = serviceProvider.GetRequiredService<IOptions<MiddlewareOptions>>();
+        var middlewareContext = serviceProvider.CreateMiddlewareContext();
         var serializer = serviceProvider.GetRequiredService<ISerializer>();
         var transportService = serviceProvider.CreateTransportService();
 
-        var inboxMessagePipelineObserver = new InboxMessagePipelineObserver(logger);
+        var inboxMessageFailureObserver = new InboxMessageFailureObserver(logger);
 
-        pipelineOptions.Value.PipelineStarting += (eventArgs, _) =>
-        {
-            if (eventArgs.Pipeline.GetType() == typeof(InboxMessagePipeline))
-            {
-                eventArgs.Pipeline.AddObserver(inboxMessagePipelineObserver, ObserverPosition.End);
-            }
-
-            return Task.CompletedTask;
-        };
+        middlewareOptions.Value.MiddlewareFailed += inboxMessageFailureObserver.MiddlewareFailedAsync;
+        middlewareOptions.Value.MiddlewareAborted += inboxMessageFailureObserver.MiddlewareAbortedAsync;
 
         try
         {
             await busConfiguration.ConfigureAsync();
             await ConfigureTransportsAsync(transportService, transportUriFormat, hasErrorTransport).ConfigureAwait(false);
 
-            await transportMessagePipeline.ExecuteAsync(new ErrorCommand(), builder =>
+            middlewareContext.State.TransportMessage = await serviceProvider.CreateTransportMessageAsync(new ErrorCommand(), builder =>
             {
                 builder.WithRecipient(busConfiguration.Inbox!.WorkTransport!);
             }).ConfigureAwait(false);
 
-            var transportMessage = transportMessagePipeline.State.GetTransportMessage()!;
+            var transportMessage = middlewareContext.State.TransportMessage!;
 
             logger.LogInformation($"[enqueuing] : message id = '{transportMessage.MessageId}'");
 
-            await busConfiguration.Inbox!.WorkTransport!.SendAsync(await serializer.SerializeAsync(transportMessage).ConfigureAwait(false), transportMessagePipeline).ConfigureAwait(false);
+            await busConfiguration.Inbox!.WorkTransport!.SendAsync(await serializer.SerializeAsync(transportMessage).ConfigureAwait(false), middlewareContext).ConfigureAwait(false);
 
             logger.LogInformation($"[enqueued] : message id = '{transportMessage.MessageId}'");
 
@@ -327,7 +337,7 @@ public abstract class InboxFixture : IntegrationFixture
             var timeout = DateTimeOffset.UtcNow.Add(timeoutTimeSpan ?? TimeSpan.FromSeconds(5));
             var timedOut = false;
 
-            while (!inboxMessagePipelineObserver.HasReceivedPipelineException && !timedOut)
+            while (!inboxMessageFailureObserver.HasReceivedException && !timedOut)
             {
                 await Task.Delay(25).ConfigureAwait(false);
                 timedOut = DateTimeOffset.UtcNow > timeout;
@@ -343,15 +353,15 @@ public abstract class InboxFixture : IntegrationFixture
             if (hasErrorTransport)
             {
                 var errorTransport = await transportService.GetAsync(string.Format(transportUriFormat, "test-error"));
-                var errorMessage = await WaitForMessageAsync(errorTransport, transportMessagePipeline, settleTimeout).ConfigureAwait(false);
+                var errorMessage = await WaitForMessageAsync(errorTransport, middlewareContext, settleTimeout).ConfigureAwait(false);
 
                 Assert.That(errorMessage, Is.Not.Null, "Should have a message in queue 'test-error'.");
-                Assert.That(await (await transportService.GetAsync(string.Format(transportUriFormat, "test-inbox-work"))).ReceiveAsync(transportMessagePipeline).ConfigureAwait(false), Is.Null, "Should not have a message in queue 'test-inbox-work'.");
+                Assert.That(await (await transportService.GetAsync(string.Format(transportUriFormat, "test-inbox-work"))).ReceiveAsync(middlewareContext).ConfigureAwait(false), Is.Null, "Should not have a message in queue 'test-inbox-work'.");
             }
             else
             {
                 var workTransport = await transportService.GetAsync(string.Format(transportUriFormat, "test-inbox-work"));
-                var workMessage = await WaitForMessageAsync(workTransport, transportMessagePipeline, settleTimeout).ConfigureAwait(false);
+                var workMessage = await WaitForMessageAsync(workTransport, middlewareContext, settleTimeout).ConfigureAwait(false);
 
                 Assert.That(workMessage, Is.Not.Null, "Should have a message in queue 'test-inbox-work'.");
             }
@@ -377,7 +387,7 @@ public abstract class InboxFixture : IntegrationFixture
 
         var serviceProvider = await services.BuildServiceProvider().StartHostedServicesAsync().ConfigureAwait(false);
 
-        var transportMessagePipeline = serviceProvider.GetRequiredService<ITransportMessagePipeline>();
+        var middlewareContext = serviceProvider.CreateMiddlewareContext();
         var serializer = serviceProvider.GetRequiredService<ISerializer>();
 
         var transportService = serviceProvider.CreateTransportService();
@@ -396,11 +406,11 @@ public abstract class InboxFixture : IntegrationFixture
                 builder.WithRecipient(transport);
             }
 
-            await transportMessagePipeline.ExecuteAsync(new ReceivePipelineCommand(), Builder).ConfigureAwait(false);
+            middlewareContext.State.TransportMessage = await serviceProvider.CreateTransportMessageAsync(new ReceiveMiddlewareCommand(), Builder).ConfigureAwait(false);
 
-            var transportMessage = transportMessagePipeline.State.GetTransportMessage()!;
+            var transportMessage = middlewareContext.State.TransportMessage!;
 
-            await transport.SendAsync(await serializer.SerializeAsync(transportMessage).ConfigureAwait(false), transportMessagePipeline).ConfigureAwait(false);
+            await transport.SendAsync(await serializer.SerializeAsync(transportMessage).ConfigureAwait(false), middlewareContext).ConfigureAwait(false);
 
             Assert.That(transportMessage, Is.Not.Null, "TransportMessage may not be null.");
             Assert.That(transportMessage.HasExpired(), Is.False, "The message has already expired before being processed.");
@@ -408,7 +418,7 @@ public abstract class InboxFixture : IntegrationFixture
             // wait until the message expires
             await Task.Delay(expiryDuration.Value.Add(TimeSpan.FromMilliseconds(50))).ConfigureAwait(false);
 
-            Assert.That(await transport.ReceiveAsync(transportMessagePipeline).ConfigureAwait(false), Is.Null, "The message did not expire.  Call this test only if your queue actually supports message expiry internally.");
+            Assert.That(await transport.ReceiveAsync(middlewareContext).ConfigureAwait(false), Is.Null, "The message did not expire.  Call this test only if your queue actually supports message expiry internally.");
 
             await transport.TryDeleteAsync().ConfigureAwait(false);
         }
@@ -437,21 +447,13 @@ public abstract class InboxFixture : IntegrationFixture
 
         var serviceProvider = await services.BuildServiceProvider().StartHostedServicesAsync().ConfigureAwait(false);
 
-        var pipelineOptions = serviceProvider.GetRequiredService<IOptions<PipelineOptions>>();
+        var middlewareOptions = serviceProvider.GetRequiredService<IOptions<MiddlewareOptions>>();
 
         var throughputObserver = new ThroughputObserver();
 
-        pipelineOptions.Value.PipelineStarting += (eventArgs, _) =>
-        {
-            if (eventArgs.Pipeline.GetType() == typeof(InboxMessagePipeline))
-            {
-                eventArgs.Pipeline.AddObserver(throughputObserver);
-            }
+        middlewareOptions.Value.MiddlewareCompleted += throughputObserver.MiddlewareCompletedAsync;
 
-            return Task.CompletedTask;
-        };
-
-        var transportMessagePipeline = serviceProvider.GetRequiredService<ITransportMessagePipeline>();
+        var middlewareContext = serviceProvider.CreateMiddlewareContext();
         var serializer = serviceProvider.GetRequiredService<ISerializer>();
         var logger = serviceProvider.GetLogger<InboxFixture>();
         var transportService = serviceProvider.CreateTransportService();
@@ -472,14 +474,14 @@ public abstract class InboxFixture : IntegrationFixture
 
             for (var i = 0; i < messageCount; i++)
             {
-                await transportMessagePipeline.ExecuteAsync(new SimpleCommand("command " + i) { Context = "TestInboxThroughput" }, builder =>
+                middlewareContext.State.TransportMessage = await serviceProvider.CreateTransportMessageAsync(new SimpleCommand("command " + i) { Context = "TestInboxThroughput" }, builder =>
                 {
                     builder.WithRecipient(busConfiguration.Inbox.WorkTransport);
                 }).ConfigureAwait(false);
 
-                var transportMessage = transportMessagePipeline.State.GetTransportMessage()!;
+                var transportMessage = middlewareContext.State.TransportMessage!;
 
-                await busConfiguration.Inbox.WorkTransport.SendAsync(await serializer.SerializeAsync(transportMessage).ConfigureAwait(false), transportMessagePipeline).ConfigureAwait(false);
+                await busConfiguration.Inbox.WorkTransport.SendAsync(await serializer.SerializeAsync(transportMessage).ConfigureAwait(false), middlewareContext).ConfigureAwait(false);
             }
 
             sw.Stop();
