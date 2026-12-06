@@ -15,7 +15,11 @@ public class SerializeMessageMiddlewareFixture
         var transportMessage = new TransportMessage();
         var stream = new MemoryStream([1, 2, 3]);
 
-        var context = MiddlewareFixture.CreateContext(new TransportMessageState(simpleCommand) { TransportMessage = transportMessage });
+        var state = new TransportMessageState(simpleCommand);
+
+        state.TransportMessageAssembled(transportMessage);
+
+        var context = MiddlewareFixture.CreateContext(state);
 
         serializer.Setup(m => m.SerializeAsync(simpleCommand, It.IsAny<CancellationToken>())).Returns(Task.FromResult((Stream)stream));
 

@@ -1,19 +1,17 @@
 using Microsoft.Extensions.DependencyInjection;
 using Shuttle.Contract;
-using Shuttle.Threading;
 
 namespace Shuttle.Hopper;
 
 public class BusControl(IServiceScopeFactory serviceScopeFactory) : IBusControl
 {
     private CancellationTokenSource _cancellationTokenSource = new();
-
-    private List<IProcessorThreadPool> _additionalInboxThreadPools = [];
-    private IProcessorThreadPool? _deferredMessageThreadPool;
-
     private bool _disposed;
-    private IProcessorThreadPool? _inboxThreadPool;
-    private IProcessorThreadPool? _outboxThreadPool;
+
+    /// <summary>
+    ///     The state of the startup middleware, which holds the thread pools of the started bus.
+    /// </summary>
+    private StartupState? _startupState;
 
     public async Task<IBusControl> StartAsync(CancellationToken cancellationToken = default)
     {
@@ -35,7 +33,7 @@ public class BusControl(IServiceScopeFactory serviceScopeFactory) : IBusControl
         {
             await startupMiddleware.InvokeAsync(startupState, _cancellationTokenSource.Token).ConfigureAwait(false);
 
-            SetThreadPools(startupState);
+            _startupState = startupState;
 
             var busConfiguration = serviceScope.ServiceProvider.GetRequiredService<IBusConfiguration>();
 
@@ -47,7 +45,8 @@ public class BusControl(IServiceScopeFactory serviceScopeFactory) : IBusControl
             // The thread pools that were started before the failure would otherwise keep processing.
             await _cancellationTokenSource.CancelAsync();
 
-            SetThreadPools(startupState);
+            _startupState = startupState;
+
             DisposeThreadPools();
 
             Started = false;
@@ -58,30 +57,21 @@ public class BusControl(IServiceScopeFactory serviceScopeFactory) : IBusControl
         return this;
     }
 
-    private void SetThreadPools(StartupState state)
-    {
-        _inboxThreadPool = state.InboxThreadPool;
-        _additionalInboxThreadPools = state.AdditionalInboxThreadPools;
-        _outboxThreadPool = state.OutboxThreadPool;
-        _deferredMessageThreadPool = state.DeferredMessageThreadPool;
-    }
-
     private void DisposeThreadPools()
     {
-        _deferredMessageThreadPool?.Dispose();
-        _inboxThreadPool?.Dispose();
+        var startupState = _startupState;
 
-        foreach (var threadPool in _additionalInboxThreadPools)
+        _startupState = null;
+
+        if (startupState == null)
+        {
+            return;
+        }
+
+        foreach (var threadPool in startupState.GetThreadPoolsInDisposeOrder())
         {
             threadPool.Dispose();
         }
-
-        _outboxThreadPool?.Dispose();
-
-        _deferredMessageThreadPool = null;
-        _inboxThreadPool = null;
-        _additionalInboxThreadPools = [];
-        _outboxThreadPool = null;
     }
 
     public async Task StopAsync(CancellationToken cancellationToken = default)

@@ -37,9 +37,7 @@ public class DeferredMessageFailureMiddleware : IDeferredMessageFailureMiddlewar
                 // The message was returned to the deferred transport without having been evaluated, so the processor
                 // context should treat this pass as though nothing was found; it will then apply the reset interval
                 // instead of taking the message as the scan checkpoint.
-                state.ReceivedMessage = null;
-                state.DeferredMessageReturned = false;
-                state.TransportMessage = null;
+                state.Reset();
             }
             finally
             {

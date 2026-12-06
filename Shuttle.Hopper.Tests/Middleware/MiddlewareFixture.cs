@@ -4,7 +4,8 @@ using Shuttle.Middleware;
 namespace Shuttle.Hopper.Tests;
 
 /// <summary>
-///     A settable state that satisfies every middleware state capability used by the inbox and outbox middleware.
+///     A settable state that satisfies every middleware state capability that is read by the inbox and outbox middleware;
+///     middleware that records values in the state is tested against the concrete state classes instead.
 /// </summary>
 public class TestInboxMessageState : IInboxMessageState
 {
@@ -19,7 +20,6 @@ public class TestInboxMessageState : IInboxMessageState
     public TransportMessage? TransportMessage { get; set; }
     public object? Message { get; set; }
     public bool MessageHandlerInvoked { get; set; }
-    public object? HandlerContext { get; set; }
 }
 
 public static class MiddlewareFixture
@@ -27,6 +27,16 @@ public static class MiddlewareFixture
     public static IMiddlewareContext<TState> CreateContext<TState>(TState state, IServiceProvider? serviceProvider = null) where TState : class
     {
         return new MiddlewareContext<TState>(typeof(TState), state, serviceProvider ?? new Mock<IServiceProvider>().Object);
+    }
+
+    public static InboxMessageState CreateInboxMessageState(ITransport workTransport, ITransport? errorTransport = null)
+    {
+        var inboxConfiguration = new Mock<IInboxConfiguration>();
+
+        inboxConfiguration.Setup(m => m.WorkTransport).Returns(workTransport);
+        inboxConfiguration.Setup(m => m.ErrorTransport).Returns(errorTransport);
+
+        return new(inboxConfiguration.Object, new());
     }
 
     public static DeferredMessageState CreateDeferredMessageState(ITransport workTransport, ITransport deferredTransport, IEnumerable<ITransport>? additionalInboxWorkTransports = null)

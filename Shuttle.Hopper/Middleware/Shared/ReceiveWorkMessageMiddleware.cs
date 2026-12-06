@@ -3,14 +3,14 @@ using Shuttle.Middleware;
 
 namespace Shuttle.Hopper;
 
-public interface IReceiveWorkMessageMiddleware : IMiddleware<IReceivedMessageState>;
+public interface IReceiveWorkMessageMiddleware : IMiddleware<ReceivedMessageState>;
 
 /// <summary>
 ///     Receives the next message from the work transport; the invocation is aborted when there is no message.
 /// </summary>
 public class ReceiveWorkMessageMiddleware : IReceiveWorkMessageMiddleware
 {
-    public async Task InvokeAsync(IMiddlewareContext<IReceivedMessageState> context, MiddlewareDelegate next, CancellationToken cancellationToken = default)
+    public async Task InvokeAsync(IMiddlewareContext<ReceivedMessageState> context, MiddlewareDelegate next, CancellationToken cancellationToken = default)
     {
         var state = Guard.AgainstNull(context).State;
         var transport = Guard.AgainstNull(state.WorkTransport);
@@ -24,8 +24,7 @@ public class ReceiveWorkMessageMiddleware : IReceiveWorkMessageMiddleware
             return;
         }
 
-        state.ReceivedMessage = receivedMessage;
-        state.ReceivedTransport = transport;
+        state.MessageReceived(receivedMessage, transport);
 
         await Guard.AgainstNull(next)(cancellationToken).ConfigureAwait(false);
     }

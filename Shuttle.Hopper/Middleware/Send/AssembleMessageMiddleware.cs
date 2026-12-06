@@ -83,7 +83,7 @@ public class AssembleMessageMiddleware(IOptions<HopperOptions> hopperOptions, IB
             throw new InvalidOperationException(Resources.DeferStreamException);
         }
 
-        state.TransportMessage = transportMessage;
+        state.TransportMessageAssembled(transportMessage);
 
         await Guard.AgainstNull(next)(cancellationToken).ConfigureAwait(false);
     }

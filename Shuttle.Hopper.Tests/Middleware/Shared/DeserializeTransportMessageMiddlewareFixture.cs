@@ -26,12 +26,11 @@ public class DeserializeTransportMessageMiddlewareFixture
             new Mock<IEnvironmentService>().Object,
             processService.Object);
 
-        var context = MiddlewareFixture.CreateContext(new TestInboxMessageState
-        {
-            WorkTransport = workTransport.Object,
-            ErrorTransport = new Mock<ITransport>().Object,
-            ReceivedMessage = new(Stream.Null, Guid.NewGuid())
-        });
+        var state = MiddlewareFixture.CreateInboxMessageState(workTransport.Object, new Mock<ITransport>().Object);
+
+        state.MessageReceived(new(Stream.Null, Guid.NewGuid()), workTransport.Object);
+
+        var context = MiddlewareFixture.CreateContext(state);
 
         var nextInvoked = await middleware.ExecuteAsync(context);
 
@@ -60,12 +59,11 @@ public class DeserializeTransportMessageMiddlewareFixture
             new Mock<IEnvironmentService>().Object,
             processService.Object);
 
-        var context = MiddlewareFixture.CreateContext(new TestInboxMessageState
-        {
-            WorkTransport = workTransport.Object,
-            ErrorTransport = new Mock<ITransport>().Object,
-            ReceivedMessage = new(Stream.Null, Guid.NewGuid())
-        });
+        var state = MiddlewareFixture.CreateInboxMessageState(workTransport.Object, new Mock<ITransport>().Object);
+
+        state.MessageReceived(new(Stream.Null, Guid.NewGuid()), workTransport.Object);
+
+        var context = MiddlewareFixture.CreateContext(state);
 
         // The exception is rethrown so that the failure middleware releases the message.
         await Assert.ThrowsAsync<Exception>(() => middleware.ExecuteAsync(context));

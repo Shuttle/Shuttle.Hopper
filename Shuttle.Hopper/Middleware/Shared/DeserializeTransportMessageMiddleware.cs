@@ -7,7 +7,7 @@ using Shuttle.Streams;
 
 namespace Shuttle.Hopper;
 
-public interface IDeserializeTransportMessageMiddleware : IMiddleware<IReceivedMessageState>;
+public interface IDeserializeTransportMessageMiddleware : IMiddleware<ReceivedMessageState>;
 
 public class DeserializeTransportMessageMiddleware(IOptions<HopperOptions> hopperOptions, ISerializer serializer, IEnvironmentService environmentService, IProcessService processService)
     : IDeserializeTransportMessageMiddleware
@@ -17,7 +17,7 @@ public class DeserializeTransportMessageMiddleware(IOptions<HopperOptions> hoppe
     private readonly IProcessService _processService = Guard.AgainstNull(processService);
     private readonly ISerializer _serializer = Guard.AgainstNull(serializer);
 
-    public async Task InvokeAsync(IMiddlewareContext<IReceivedMessageState> context, MiddlewareDelegate next, CancellationToken cancellationToken = default)
+    public async Task InvokeAsync(IMiddlewareContext<ReceivedMessageState> context, MiddlewareDelegate next, CancellationToken cancellationToken = default)
     {
         var state = Guard.AgainstNull(context).State;
         var receivedMessage = Guard.AgainstNull(state.ReceivedMessage);
@@ -84,7 +84,7 @@ public class DeserializeTransportMessageMiddleware(IOptions<HopperOptions> hoppe
             return;
         }
 
-        state.TransportMessage = transportMessage;
+        state.TransportMessageDeserialized(transportMessage);
 
         transportMessage.AcceptInvariants();
 

@@ -14,7 +14,7 @@ public class DeserializeMessageMiddlewareFixture
         var serializer = new Mock<ISerializer>();
         var middleware = new DeserializeMessageMiddleware(Options.Create(new HopperOptions()), serializer.Object);
 
-        var exception = (await Assert.ThrowsAsync<ArgumentNullException>(() => middleware.ExecuteAsync(MiddlewareFixture.CreateContext(new TestInboxMessageState()))))!;
+        var exception = (await Assert.ThrowsAsync<ArgumentNullException>(() => middleware.ExecuteAsync(MiddlewareFixture.CreateContext(MiddlewareFixture.CreateInboxMessageState(new Mock<ITransport>().Object)))))!;
 
         Assert.That(exception.Message, Contains.Substring(nameof(IInboxMessageState.TransportMessage)));
 
@@ -30,14 +30,15 @@ public class DeserializeMessageMiddlewareFixture
 
         serializer.Setup(m => m.DeserializeAsync(typeof(TransportMessage), It.IsAny<Stream>(), It.IsAny<CancellationToken>())).ReturnsAsync(message);
 
-        var context = MiddlewareFixture.CreateContext(new TestInboxMessageState
+        var state = MiddlewareFixture.CreateInboxMessageState(new Mock<ITransport>().Object);
+
+        state.TransportMessageDeserialized(new()
         {
-            TransportMessage = new()
-            {
-                AssemblyQualifiedName = typeof(TransportMessage).AssemblyQualifiedName!,
-                Message = []
-            }
+            AssemblyQualifiedName = typeof(TransportMessage).AssemblyQualifiedName!,
+            Message = []
         });
+
+        var context = MiddlewareFixture.CreateContext(state);
 
         var nextInvoked = await middleware.ExecuteAsync(context);
 
@@ -71,17 +72,16 @@ public class DeserializeMessageMiddlewareFixture
         var transportMessageType = typeof(TransportMessage);
         var receivedMessage = new ReceivedMessage(Stream.Null, Guid.NewGuid());
 
-        var context = MiddlewareFixture.CreateContext(new TestInboxMessageState
+        var state = MiddlewareFixture.CreateInboxMessageState(workTransport.Object, errorTransport.Object);
+
+        state.MessageReceived(receivedMessage, workTransport.Object);
+        state.TransportMessageDeserialized(new()
         {
-            WorkTransport = workTransport.Object,
-            ErrorTransport = errorTransport.Object,
-            ReceivedMessage = receivedMessage,
-            TransportMessage = new()
-            {
-                AssemblyQualifiedName = transportMessageType.AssemblyQualifiedName!,
-                Message = []
-            }
+            AssemblyQualifiedName = transportMessageType.AssemblyQualifiedName!,
+            Message = []
         });
+
+        var context = MiddlewareFixture.CreateContext(state);
 
         serializer.Setup(m => m.DeserializeAsync(transportMessageType, It.IsAny<Stream>(), It.IsAny<CancellationToken>())).Throws<Exception>();
 

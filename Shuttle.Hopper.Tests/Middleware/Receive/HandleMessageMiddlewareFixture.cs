@@ -17,7 +17,7 @@ public class HandleMessageMiddlewareFixture
 
         var middleware = new HandleMessageMiddleware(Options.Create(new HopperOptions()), messageHandlerInvoker.Object, serializer.Object);
 
-        var context = MiddlewareFixture.CreateContext(new TestInboxMessageState { TransportMessage = new() { ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1) } });
+        var context = CreateContext(new() { ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1) });
 
         Assert.That(await middleware.ExecuteAsync(context), Is.True);
 
@@ -33,11 +33,7 @@ public class HandleMessageMiddlewareFixture
 
         var middleware = new HandleMessageMiddleware(Options.Create(new HopperOptions()), messageHandlerInvoker.Object, serializer.Object);
 
-        var context = MiddlewareFixture.CreateContext(new TestInboxMessageState
-        {
-            TransportMessage = new(),
-            Message = new object()
-        });
+        var context = CreateContext(new(), new object());
 
         messageHandlerInvoker.Setup(m => m.InvokeAsync(It.IsAny<IMiddlewareContext<IInboxMessageState>>(), It.IsAny<CancellationToken>())).Returns(ValueTask.FromResult(true));
 
@@ -66,13 +62,7 @@ public class HandleMessageMiddlewareFixture
 
         var transportMessage = new TransportMessage();
 
-        var context = MiddlewareFixture.CreateContext(new TestInboxMessageState
-        {
-            TransportMessage = transportMessage,
-            Message = new object(),
-            WorkTransport = workTransport.Object,
-            ErrorTransport = errorTransport.Object
-        });
+        var context = CreateContext(transportMessage, new object(), workTransport.Object, errorTransport.Object);
 
         messageHandlerInvoker.Setup(m => m.InvokeAsync(It.IsAny<IMiddlewareContext<IInboxMessageState>>(), It.IsAny<CancellationToken>())).Returns(ValueTask.FromResult(false));
 
@@ -101,12 +91,7 @@ public class HandleMessageMiddlewareFixture
 
         var middleware = new HandleMessageMiddleware(Options.Create(counts.Attach(new() { RemoveMessagesNotHandled = true })), messageHandlerInvoker.Object, serializer.Object);
 
-        var context = MiddlewareFixture.CreateContext(new TestInboxMessageState
-        {
-            TransportMessage = new(),
-            Message = new object(),
-            WorkTransport = workTransport.Object
-        });
+        var context = CreateContext(new(), new object(), workTransport.Object);
 
         messageHandlerInvoker.Setup(m => m.InvokeAsync(It.IsAny<IMiddlewareContext<IInboxMessageState>>(), It.IsAny<CancellationToken>())).Returns(ValueTask.FromResult(false));
 
@@ -132,12 +117,7 @@ public class HandleMessageMiddlewareFixture
 
         var middleware = new HandleMessageMiddleware(Options.Create(counts.Attach(new())), messageHandlerInvoker.Object, serializer.Object);
 
-        var context = MiddlewareFixture.CreateContext(new TestInboxMessageState
-        {
-            TransportMessage = new(),
-            Message = new object(),
-            WorkTransport = workTransport.Object
-        });
+        var context = CreateContext(new(), new object(), workTransport.Object);
 
         messageHandlerInvoker.Setup(m => m.InvokeAsync(It.IsAny<IMiddlewareContext<IInboxMessageState>>(), It.IsAny<CancellationToken>())).Returns(ValueTask.FromResult(false));
 
@@ -151,6 +131,20 @@ public class HandleMessageMiddlewareFixture
 
         messageHandlerInvoker.VerifyNoOtherCalls();
         serializer.VerifyNoOtherCalls();
+    }
+
+    private static IMiddlewareContext<InboxMessageState> CreateContext(TransportMessage transportMessage, object? message = null, ITransport? workTransport = null, ITransport? errorTransport = null)
+    {
+        var state = MiddlewareFixture.CreateInboxMessageState(workTransport ?? new Mock<ITransport>().Object, errorTransport);
+
+        state.TransportMessageDeserialized(transportMessage);
+
+        if (message != null)
+        {
+            state.MessageDeserialized(message);
+        }
+
+        return MiddlewareFixture.CreateContext(state);
     }
 
     private class EventCounts

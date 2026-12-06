@@ -7,7 +7,7 @@ using Shuttle.Serialization;
 
 namespace Shuttle.Hopper;
 
-public interface IHandleMessageMiddleware : IMiddleware<IInboxMessageState>;
+public interface IHandleMessageMiddleware : IMiddleware<InboxMessageState>;
 
 public class HandleMessageMiddleware(IOptions<HopperOptions> hopperOptions, IMessageHandlerInvoker messageHandlerInvoker, ISerializer serializer)
     : IHandleMessageMiddleware
@@ -16,7 +16,7 @@ public class HandleMessageMiddleware(IOptions<HopperOptions> hopperOptions, IMes
     private readonly IMessageHandlerInvoker _messageHandlerInvoker = Guard.AgainstNull(messageHandlerInvoker);
     private readonly ISerializer _serializer = Guard.AgainstNull(serializer);
 
-    public async Task InvokeAsync(IMiddlewareContext<IInboxMessageState> context, MiddlewareDelegate next, CancellationToken cancellationToken = default)
+    public async Task InvokeAsync(IMiddlewareContext<InboxMessageState> context, MiddlewareDelegate next, CancellationToken cancellationToken = default)
     {
         var state = Guard.AgainstNull(context).State;
         var transportMessage = Guard.AgainstNull(state.TransportMessage);
@@ -29,7 +29,7 @@ public class HandleMessageMiddleware(IOptions<HopperOptions> hopperOptions, IMes
         await Guard.AgainstNull(next)(cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task HandleAsync(IMiddlewareContext<IInboxMessageState> context, TransportMessage transportMessage, CancellationToken cancellationToken)
+    private async Task HandleAsync(IMiddlewareContext<InboxMessageState> context, TransportMessage transportMessage, CancellationToken cancellationToken)
     {
         var state = context.State;
         var message = Guard.AgainstNull(state.Message);
@@ -39,7 +39,7 @@ public class HandleMessageMiddleware(IOptions<HopperOptions> hopperOptions, IMes
         {
             var messageHandlerInvoked = await _messageHandlerInvoker.InvokeAsync(context, cancellationToken).ConfigureAwait(false);
 
-            state.MessageHandlerInvoked = messageHandlerInvoked;
+            state.MessageHandlerInvocationCompleted(messageHandlerInvoked);
 
             if (messageHandlerInvoked)
             {

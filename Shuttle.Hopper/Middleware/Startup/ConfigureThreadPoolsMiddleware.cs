@@ -28,23 +28,27 @@ public class ConfigureThreadPoolsMiddleware(IOptions<HopperOptions> hopperOption
         {
             // A pool of one so that the deferred message thread shares the lifecycle handling that `BusControl`
             // applies to the other thread pools; a bare `ProcessorThread` is never stopped.
-            state.DeferredMessageThreadPool = CreateThreadPool("DeferredMessageProcessor", 1);
+            state.SetDeferredMessageThreadPool(CreateThreadPool("DeferredMessageProcessor", 1));
         }
 
         if (_busConfiguration.HasInbox())
         {
-            state.InboxThreadPool = CreateThreadPool("InboxProcessor", _hopperOptions.Inbox.ThreadCount);
-            state.AdditionalInboxThreadPools = _busConfiguration.AdditionalInboxes.Keys
-                .Select(name => CreateThreadPool(InboxProcessor.GetServiceKey(name), _hopperOptions.AdditionalInboxes[name].ThreadCount))
-                .Concat(_busConfiguration.AdditionalInboxes.Keys
-                    .Where(name => _hopperOptions.AdditionalInboxes[name].DeferredTransportUri != null)
-                    .Select(name => CreateThreadPool(DeferredMessageProcessor.GetServiceKey(name), 1)))
-                .ToList();
+            state.SetInboxThreadPool(CreateThreadPool("InboxProcessor", _hopperOptions.Inbox.ThreadCount));
+
+            foreach (var name in _busConfiguration.AdditionalInboxes.Keys)
+            {
+                state.AddAdditionalInboxThreadPool(CreateThreadPool(InboxProcessor.GetServiceKey(name), _hopperOptions.AdditionalInboxes[name].ThreadCount));
+            }
+
+            foreach (var name in _busConfiguration.AdditionalInboxes.Keys.Where(name => _hopperOptions.AdditionalInboxes[name].DeferredTransportUri != null))
+            {
+                state.AddAdditionalInboxThreadPool(CreateThreadPool(DeferredMessageProcessor.GetServiceKey(name), 1));
+            }
         }
 
         if (_busConfiguration.HasOutbox())
         {
-            state.OutboxThreadPool = CreateThreadPool("OutboxProcessor", _hopperOptions.Outbox.ThreadCount);
+            state.SetOutboxThreadPool(CreateThreadPool("OutboxProcessor", _hopperOptions.Outbox.ThreadCount));
         }
 
         await Guard.AgainstNull(next)(cancellationToken).ConfigureAwait(false);

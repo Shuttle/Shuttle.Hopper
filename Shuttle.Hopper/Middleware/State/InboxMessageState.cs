@@ -2,33 +2,27 @@ using Shuttle.Contract;
 
 namespace Shuttle.Hopper;
 
-public class InboxMessageState : IInboxMessageState
+public class InboxMessageState(IInboxConfiguration inboxConfiguration, ProcessorOptions processorOptions, IDeferredMessageProcessorContext? deferredMessageProcessorContext = null)
+    : MessageFailureState(Guard.AgainstNull(Guard.AgainstNull(inboxConfiguration).WorkTransport), inboxConfiguration.ErrorTransport, processorOptions), IInboxMessageState
 {
-    public InboxMessageState(IInboxConfiguration inboxConfiguration, ProcessorOptions processorOptions, IDeferredMessageProcessorContext? deferredMessageProcessorContext = null)
-    {
-        Guard.AgainstNull(inboxConfiguration);
-        Guard.AgainstNull(processorOptions);
+    public ITransport? DeferredTransport { get; } = inboxConfiguration.DeferredTransport;
+    public IDeferredMessageProcessorContext? DeferredMessageProcessorContext { get; } = deferredMessageProcessorContext;
+    public object? Message { get; private set; }
+    public bool MessageHandlerInvoked { get; private set; }
 
-        WorkTransport = Guard.AgainstNull(inboxConfiguration.WorkTransport);
-        DeferredTransport = inboxConfiguration.DeferredTransport;
-        ErrorTransport = inboxConfiguration.ErrorTransport;
-        DurationToIgnoreOnFailure = (processorOptions.IgnoreOnFailureDurations.Count > 0
-            ? processorOptions.IgnoreOnFailureDurations
-            : HopperOptions.DefaultIgnoreOnFailureDurations).ToList().AsReadOnly();
-        MaximumFailureCount = processorOptions.MaximumFailureCount;
-        DeferredMessageProcessorContext = deferredMessageProcessorContext;
+    /// <summary>
+    ///     Records the message that was deserialized from the `TransportMessage`.
+    /// </summary>
+    public void MessageDeserialized(object message)
+    {
+        Message = Guard.AgainstNull(message);
     }
 
-    public ITransport WorkTransport { get; }
-    public ITransport? ErrorTransport { get; }
-    public ITransport? DeferredTransport { get; }
-    public IDeferredMessageProcessorContext? DeferredMessageProcessorContext { get; }
-    public IReadOnlyList<TimeSpan> DurationToIgnoreOnFailure { get; }
-    public int MaximumFailureCount { get; }
-    public ReceivedMessage? ReceivedMessage { get; set; }
-    public ITransport? ReceivedTransport { get; set; }
-    public TransportMessage? TransportMessage { get; set; }
-    public object? Message { get; set; }
-    public bool MessageHandlerInvoked { get; set; }
-    public object? HandlerContext { get; set; }
+    /// <summary>
+    ///     Records whether a message handler was invoked for the `Message`.
+    /// </summary>
+    public void MessageHandlerInvocationCompleted(bool messageHandlerInvoked)
+    {
+        MessageHandlerInvoked = messageHandlerInvoked;
+    }
 }

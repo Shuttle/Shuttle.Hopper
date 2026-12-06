@@ -33,8 +33,8 @@ public class DeferredMessageProcessorContextFixture
 
         var state = MiddlewareFixture.CreateDeferredMessageState(new Mock<ITransport>().Object, new Mock<ITransport>().Object);
 
-        state.ReceivedMessage = new(Stream.Null, "ack-token");
-        state.TransportMessage = transportMessageA;
+        state.MessageReceived(new(Stream.Null, "ack-token"), state.DeferredTransport);
+        state.TransportMessageDeserialized(transportMessageA);
 
         var result = await deferredMessageProcessorContext.GetResultAsync(state);
 
@@ -43,7 +43,7 @@ public class DeferredMessageProcessorContextFixture
         Assert.That(deferredMessageProcessorContext.CheckpointMessageId, Is.EqualTo(transportMessageA.MessageId));
         Assert.That(deferredMessageProcessorContext.IgnoreUntil, Is.GreaterThan(now));
 
-        state.TransportMessage = transportMessageB;
+        state.TransportMessageDeserialized(transportMessageB);
 
         result = await deferredMessageProcessorContext.GetResultAsync(state);
 
@@ -52,7 +52,7 @@ public class DeferredMessageProcessorContextFixture
         Assert.That(deferredMessageProcessorContext.CheckpointMessageId, Is.EqualTo(transportMessageA.MessageId));
         Assert.That(deferredMessageProcessorContext.IgnoreUntil, Is.GreaterThan(now));
 
-        state.TransportMessage = transportMessageC;
+        state.TransportMessageDeserialized(transportMessageC);
 
         result = await deferredMessageProcessorContext.GetResultAsync(state);
 
@@ -61,7 +61,7 @@ public class DeferredMessageProcessorContextFixture
         Assert.That(deferredMessageProcessorContext.CheckpointMessageId, Is.EqualTo(transportMessageA.MessageId));
         Assert.That(deferredMessageProcessorContext.IgnoreUntil, Is.GreaterThan(now));
 
-        state.TransportMessage = transportMessageA;
+        state.TransportMessageDeserialized(transportMessageA);
 
         result = await deferredMessageProcessorContext.GetResultAsync(state);
 

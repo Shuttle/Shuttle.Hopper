@@ -7,11 +7,9 @@ namespace Shuttle.Hopper.Tests;
 public class ReceiveWorkMessageMiddlewareFixture
 {
     [Test]
-    public async Task Should_throw_exception_when_required_state_is_missing_async()
+    public void Should_not_be_able_to_create_state_without_a_work_transport()
     {
-        var context = MiddlewareFixture.CreateContext(new TestInboxMessageState());
-
-        var exception = (await Assert.ThrowsAsync<ArgumentNullException>(() => new ReceiveWorkMessageMiddleware().ExecuteAsync(context)))!;
+        var exception = Assert.Throws<ArgumentNullException>(() => MiddlewareFixture.CreateInboxMessageState(null!))!;
 
         Assert.That(exception.Message, Contains.Substring(nameof(IReceivedMessageState.WorkTransport)));
     }
@@ -20,7 +18,7 @@ public class ReceiveWorkMessageMiddlewareFixture
     public async Task Should_be_able_to_abort_when_no_message_is_available_async()
     {
         var workTransport = new Mock<ITransport>();
-        var context = MiddlewareFixture.CreateContext(new TestInboxMessageState { WorkTransport = workTransport.Object });
+        var context = MiddlewareFixture.CreateContext(MiddlewareFixture.CreateInboxMessageState(workTransport.Object));
 
         workTransport.Setup(m => m.ReceiveAsync(context, CancellationToken.None)).Returns(Task.FromResult(null as ReceivedMessage));
 
@@ -39,7 +37,7 @@ public class ReceiveWorkMessageMiddlewareFixture
     public async Task Should_be_able_to_return_received_message_async()
     {
         var workTransport = new Mock<ITransport>();
-        var context = MiddlewareFixture.CreateContext(new TestInboxMessageState { WorkTransport = workTransport.Object });
+        var context = MiddlewareFixture.CreateContext(MiddlewareFixture.CreateInboxMessageState(workTransport.Object));
         var receivedMessage = new ReceivedMessage(Stream.Null, Guid.NewGuid());
 
         workTransport.Setup(m => m.ReceiveAsync(context, CancellationToken.None)).Returns(Task.FromResult(receivedMessage)!);

@@ -95,8 +95,8 @@ public class ProcessDeferredMessageMiddlewareFixture
     {
         var state = MiddlewareFixture.CreateDeferredMessageState(workTransport.Object, deferredTransport.Object, additionalInboxWorkTransports);
 
-        state.ReceivedMessage = receivedMessage;
-        state.TransportMessage = transportMessage;
+        state.MessageReceived(receivedMessage, deferredTransport.Object);
+        state.TransportMessageDeserialized(transportMessage);
 
         return MiddlewareFixture.CreateContext(state);
     }

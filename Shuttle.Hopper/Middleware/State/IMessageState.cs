@@ -5,5 +5,5 @@ namespace Shuttle.Hopper;
 /// </summary>
 public interface IMessageState : ITransportMessageState
 {
-    object? Message { get; set; }
+    object? Message { get; }
 }

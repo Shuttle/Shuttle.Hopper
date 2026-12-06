@@ -6,14 +6,14 @@ using Shuttle.Serialization;
 
 namespace Shuttle.Hopper;
 
-public interface IDeserializeMessageMiddleware : IMiddleware<IInboxMessageState>;
+public interface IDeserializeMessageMiddleware : IMiddleware<InboxMessageState>;
 
 public class DeserializeMessageMiddleware(IOptions<HopperOptions> hopperOptions, ISerializer serializer) : IDeserializeMessageMiddleware
 {
     private readonly HopperOptions _hopperOptions = Guard.AgainstNull(Guard.AgainstNull(hopperOptions).Value);
     private readonly ISerializer _serializer = Guard.AgainstNull(serializer);
 
-    public async Task InvokeAsync(IMiddlewareContext<IInboxMessageState> context, MiddlewareDelegate next, CancellationToken cancellationToken = default)
+    public async Task InvokeAsync(IMiddlewareContext<InboxMessageState> context, MiddlewareDelegate next, CancellationToken cancellationToken = default)
     {
         var state = Guard.AgainstNull(context).State;
         var transportMessage = Guard.AgainstNull(state.TransportMessage);
@@ -55,7 +55,7 @@ public class DeserializeMessageMiddleware(IOptions<HopperOptions> hopperOptions,
             return;
         }
 
-        state.Message = message;
+        state.MessageDeserialized(message);
 
         await Guard.AgainstNull(next)(cancellationToken).ConfigureAwait(false);
     }

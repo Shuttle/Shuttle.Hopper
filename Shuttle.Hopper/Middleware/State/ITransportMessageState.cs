@@ -5,7 +5,11 @@ namespace Shuttle.Hopper;
 ///     obtain the transport message of the current invocation through this interface (see
 ///     `MiddlewareContextExtensions.GetTransportMessage`).
 /// </summary>
+/// <remarks>
+///     The state interfaces are read-only since they are also exposed to transports, event handlers and message handlers
+///     (`IHandlerContext.Context`); only the middleware that produces a value sets it, through the concrete state class.
+/// </remarks>
 public interface ITransportMessageState
 {
-    TransportMessage? TransportMessage { get; set; }
+    TransportMessage? TransportMessage { get; }
 }

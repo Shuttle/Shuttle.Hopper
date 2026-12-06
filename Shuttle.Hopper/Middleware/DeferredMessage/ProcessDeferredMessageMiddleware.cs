@@ -18,13 +18,11 @@ public class ProcessDeferredMessageMiddleware(IOptions<HopperOptions> hopperOpti
         var state = Guard.AgainstNull(context).State;
         var transportMessage = Guard.AgainstNull(state.TransportMessage);
         var receivedMessage = Guard.AgainstNull(state.ReceivedMessage);
-        var deferredTransport = Guard.AgainstNull(state.DeferredTransport);
+        var deferredTransport = state.DeferredTransport;
 
         if (transportMessage.IsIgnoring())
         {
             await deferredTransport.ReleaseAsync(receivedMessage.AcknowledgementToken, context, cancellationToken).ConfigureAwait(false);
-
-            state.DeferredMessageReturned = false;
         }
         else
         {
@@ -33,7 +31,7 @@ public class ProcessDeferredMessageMiddleware(IOptions<HopperOptions> hopperOpti
             await targetTransport.SendAsync(receivedMessage.Stream, context, cancellationToken).ConfigureAwait(false);
             await deferredTransport.AcknowledgeAsync(receivedMessage.AcknowledgementToken, context, cancellationToken).ConfigureAwait(false);
 
-            state.DeferredMessageReturned = true;
+            state.MessageReturned();
 
             await _hopperOptions.DeferredMessageReturned.InvokeAsync(new(context), cancellationToken);
         }

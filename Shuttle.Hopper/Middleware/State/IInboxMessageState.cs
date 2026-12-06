@@ -12,10 +12,8 @@ public interface IInboxMessageState : IMessageState, IMessageFailureState
     /// </summary>
     IDeferredMessageProcessorContext? DeferredMessageProcessorContext { get; }
 
-    bool MessageHandlerInvoked { get; set; }
-
     /// <summary>
-    ///     The `IHandlerContext{T}` that was passed to the message handler, if any.
+    ///     Whether a message handler was invoked for the `Message`.
     /// </summary>
-    object? HandlerContext { get; set; }
+    bool MessageHandlerInvoked { get; }
 }

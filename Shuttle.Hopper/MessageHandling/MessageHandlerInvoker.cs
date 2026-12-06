@@ -154,10 +154,6 @@ public class MessageHandlerInvoker(IContextMessageHandlerDelegateRegistry contex
             _lock.Release();
         }
 
-        var handlerContext = handlerContextConstructor.CreateHandlerContext(messageSender, context, message);
-
-        context.State.HandlerContext = handlerContext;
-
-        return handlerContext;
+        return handlerContextConstructor.CreateHandlerContext(messageSender, context, message);
     }
 }
