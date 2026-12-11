@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Shuttle.Contract;
 using Shuttle.Middleware;
@@ -9,7 +11,7 @@ public interface IAssembleMessageMiddleware : IMiddleware<TransportMessageState>
 /// <summary>
 ///     Creates the `TransportMessage` for the message.
 /// </summary>
-public class AssembleMessageMiddleware(IOptions<HopperOptions> hopperOptions, IBusConfiguration busConfiguration, IIdentityProvider identityProvider)
+public class AssembleMessageMiddleware(IOptions<HopperOptions> hopperOptions, IBusConfiguration busConfiguration, IIdentityProvider identityProvider, ILogger<AssembleMessageMiddleware>? logger = null)
     : IAssembleMessageMiddleware
 {
     private readonly IBusConfiguration _busConfiguration = Guard.AgainstNull(busConfiguration);
@@ -53,7 +55,21 @@ public class AssembleMessageMiddleware(IOptions<HopperOptions> hopperOptions, IB
                 throw new InvalidOperationException(Resources.SendToSelfException);
             }
 
-            transportMessage.RecipientInboxWorkTransportUri = Guard.AgainstNull(_busConfiguration.Inbox!.WorkTransport).Uri.ToString();
+            var inbox = _busConfiguration.Inbox!;
+
+            if (transportMessageBuilder.SelfInboxName != null)
+            {
+                if (_busConfiguration.AdditionalInboxes.TryGetValue(transportMessageBuilder.SelfInboxName, out var additionalInbox))
+                {
+                    inbox = additionalInbox;
+                }
+                else
+                {
+                    LogMessage.SendToSelfInboxNotFound(logger ?? NullLogger<AssembleMessageMiddleware>.Instance, transportMessageBuilder.SelfInboxName, transportMessage.MessageType);
+                }
+            }
+
+            transportMessage.RecipientInboxWorkTransportUri = Guard.AgainstNull(inbox.WorkTransport).Uri.ToString();
         }
 
         if (transportMessageBuilder.InboxName != null)
