@@ -201,7 +201,7 @@ services.AddMiddleware()
 
 A middleware either calls `next` or calls `context.Abort()`. Exceptions propagate up the chain to the failure middleware (`IReceiveFailureMiddleware`, `IOutboxFailureMiddleware`, `IDeferredMessageFailureMiddleware`) at the start of the receiving composite middleware, which applies the `IBusPolicy`.
 
-The middleware context of an inbox invocation is available to a message handler using `IHandlerContext.Context`, and all event arguments that are raised within a middleware invocation (e.g. `MessageReceivedEventArgs`, `HandlerExceptionEventArgs`) derive from `MiddlewareContextEventArgs`, which exposes its `Context`.
+The middleware context of an inbox invocation is available to a message handler using `IHandlerContext.MiddlewareContext`, and all event arguments that are raised within a middleware invocation (e.g. `MessageReceivedEventArgs`, `HandlerExceptionEventArgs`) derive from `MiddlewareContextEventArgs`, which exposes its `Context`.
 
 ## Processing Concepts
 

@@ -72,7 +72,7 @@ public abstract class AdditionalInboxFixture : IntegrationFixture
             })
             .AddMessageHandler(async (IHandlerContext<AdditionalInboxCommand> context) =>
             {
-                handled.GetOrAdd(context.Message.Id, _ => []).Add(Guard.AgainstNull(context.Context.State.WorkTransport).Uri.Uri);
+                handled.GetOrAdd(context.Message.Id, _ => []).Add(Guard.AgainstNull(context.MiddlewareContext.State.WorkTransport).Uri.Uri);
 
                 await Task.CompletedTask.ConfigureAwait(false);
             });

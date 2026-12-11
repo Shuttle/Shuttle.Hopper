@@ -26,7 +26,7 @@ public class AdditionalInboxFixture
 
         await using var context = await AdditionalInboxContext.StartAsync(_ => { }, async handlerContext =>
         {
-            handled.GetOrAdd(handlerContext.Message.Id, _ => []).Add(handlerContext.Context.State.WorkTransport.Uri.ToString());
+            handled.GetOrAdd(handlerContext.Message.Id, _ => []).Add(handlerContext.MiddlewareContext.State.WorkTransport.Uri.ToString());
 
             await Task.CompletedTask;
         }, threadingOptions =>
@@ -117,7 +117,7 @@ public class AdditionalInboxFixture
 
         await using var context = await AdditionalInboxContext.StartAsync(_ => { }, async handlerContext =>
         {
-            handled.TryAdd(handlerContext.Message.Id, handlerContext.Context.State.WorkTransport.Uri.ToString());
+            handled.TryAdd(handlerContext.Message.Id, handlerContext.MiddlewareContext.State.WorkTransport.Uri.ToString());
 
             await Task.CompletedTask;
         });
@@ -191,7 +191,7 @@ public class AdditionalInboxFixture
             options.AdditionalInboxes["priority"].DeferredMessageProcessorResetInterval = TimeSpan.FromMilliseconds(250);
         }, async handlerContext =>
         {
-            handled.TryAdd(handlerContext.Message.Id, handlerContext.Context.State.WorkTransport.Uri.ToString());
+            handled.TryAdd(handlerContext.Message.Id, handlerContext.MiddlewareContext.State.WorkTransport.Uri.ToString());
 
             await Task.CompletedTask;
         }, threadingOptions =>
@@ -258,7 +258,7 @@ public class AdditionalInboxFixture
 
         await using var context = await AdditionalInboxContext.StartAsync(_ => { }, async handlerContext =>
         {
-            handled.TryAdd(handlerContext.Message.Id, handlerContext.Context.State.WorkTransport.Uri.ToString());
+            handled.TryAdd(handlerContext.Message.Id, handlerContext.MiddlewareContext.State.WorkTransport.Uri.ToString());
 
             await Task.CompletedTask;
         });

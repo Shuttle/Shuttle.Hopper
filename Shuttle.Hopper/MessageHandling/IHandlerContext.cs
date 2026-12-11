@@ -7,7 +7,13 @@ public interface IHandlerContext
     /// <summary>
     ///     The context of the inbox middleware invocation that is handling the message.
     /// </summary>
-    IMiddlewareContext<IInboxMessageState> Context { get; }
+    IMiddlewareContext<IInboxMessageState> MiddlewareContext { get; }
+
+    /// <summary>
+    ///     The context of the inbox middleware invocation that is handling the message.
+    /// </summary>
+    [Obsolete("Use 'MiddlewareContext' instead.  'Context' will be removed in the next major version.")]
+    IMiddlewareContext<IInboxMessageState> Context => MiddlewareContext;
 
     Task<IEnumerable<TransportMessage>> PublishAsync(object message, Action<TransportMessageBuilder>? builder = null, CancellationToken cancellationToken = default);
     Task<TransportMessage> SendAsync(object message, Action<TransportMessageBuilder>? builder = null, CancellationToken cancellationToken = default);

@@ -7,7 +7,7 @@ namespace Shuttle.Hopper;
 /// </summary>
 /// <remarks>
 ///     The state interfaces are read-only since they are also exposed to transports, event handlers and message handlers
-///     (`IHandlerContext.Context`); only the middleware that produces a value sets it, through the concrete state class.
+///     (`IHandlerContext.MiddlewareContext`); only the middleware that produces a value sets it, through the concrete state class.
 /// </remarks>
 public interface ITransportMessageState
 {

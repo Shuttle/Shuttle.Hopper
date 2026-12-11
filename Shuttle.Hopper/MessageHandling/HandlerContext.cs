@@ -9,7 +9,7 @@ public class HandlerContext<T>(IMessageSender messageSender, IMiddlewareContext<
 
     public T Message { get; } = Guard.AgainstNull(message);
 
-    public IMiddlewareContext<IInboxMessageState> Context { get; } = Guard.AgainstNull(context);
+    public IMiddlewareContext<IInboxMessageState> MiddlewareContext { get; } = Guard.AgainstNull(context);
 
     public async Task<TransportMessage> SendAsync(object message, Action<TransportMessageBuilder>? builder = null, CancellationToken cancellationToken = default)
     {
