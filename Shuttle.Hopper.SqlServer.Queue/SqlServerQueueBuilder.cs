@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shuttle.Contract;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper.SqlServer.Queue;
 
@@ -19,10 +20,10 @@ public class SqlServerQueueBuilder(IServiceCollection services)
 
     public SqlServerQueueBuilder UseOutboxDbContext<TDbContext>() where TDbContext : DbContext
     {
-        Services
-            .AddScoped<OutboxObserver<TDbContext>>()
-            .AddHostedService<OutboxHostedService<TDbContext>>();
-        
+        Services.AddMiddleware()
+            .AddMiddleware<OutboxTransactionMiddleware<TDbContext>, OutboxTransactionMiddleware<TDbContext>>()
+            .ConfigureMiddleware<DispatchTransportMessageMiddleware>(definition => definition.InsertBefore<ISendTransportMessageMiddleware, OutboxTransactionMiddleware<TDbContext>>());
+
         return this;
     }
 }

@@ -4,29 +4,28 @@ using Microsoft.Extensions.Options;
 using Moq;
 using NUnit.Framework;
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 using Shuttle.Reflection;
 
 namespace Shuttle.Hopper.Testing;
 
-public class OutboxObserver : IPipelineObserver<MessageAcknowledged>
+/// <summary>
+///     Counts the messages that the outbox has acknowledged, i.e. sent to their recipient.
+/// </summary>
+public class OutboxObserver
 {
-    private readonly SemaphoreSlim _lock = new(1, 1);
+    private int _handledMessageCount;
 
-    public int HandledMessageCount { get; private set; }
+    public int HandledMessageCount => _handledMessageCount;
 
-    public async Task ExecuteAsync(IPipelineContext<MessageAcknowledged> pipelineContext, CancellationToken cancellationToken = default)
+    public Task MiddlewareCompletedAsync(MiddlewareEventArgs eventArgs, CancellationToken cancellationToken = default)
     {
-        await _lock.WaitAsync(cancellationToken);
+        if (eventArgs.Context.MiddlewareType == typeof(OutboxMiddleware) && eventArgs.MiddlewareType == typeof(IAcknowledgeMessageMiddleware))
+        {
+            Interlocked.Increment(ref _handledMessageCount);
+        }
 
-        try
-        {
-            HandledMessageCount++;
-        }
-        finally
-        {
-            _lock.Release();
-        }
+        return Task.CompletedTask;
     }
 }
 
@@ -95,19 +94,11 @@ public abstract class OutboxFixture : IntegrationFixture
         var serviceProvider = await services.BuildServiceProvider().StartHostedServicesAsync().ConfigureAwait(false);
 
         var logger = serviceProvider.GetLogger<OutboxFixture>();
-        var pipelineOptions = serviceProvider.GetRequiredService<IOptions<PipelineOptions>>();
+        var middlewareOptions = serviceProvider.GetRequiredService<IOptions<MiddlewareOptions>>();
 
         var outboxObserver = new OutboxObserver();
 
-        pipelineOptions.Value.PipelineStarting += (eventArgs, _) =>
-        {
-            if (eventArgs.Pipeline.GetType() == typeof(OutboxPipeline))
-            {
-                eventArgs.Pipeline.AddObserver(outboxObserver);
-            }
-
-            return Task.CompletedTask;
-        };
+        middlewareOptions.Value.MiddlewareCompleted += outboxObserver.MiddlewareCompletedAsync;
 
         var transportService = serviceProvider.CreateTransportService();
 
@@ -142,15 +133,15 @@ public abstract class OutboxFixture : IntegrationFixture
 
             Assert.That(timedOut, Is.False, $"Timed out before processing {count} messages.");
 
-            var pipeline = serviceProvider.CreatePipeline();
+            var middlewareContext = serviceProvider.CreateMiddlewareContext();
 
             for (var i = 0; i < count; i++)
             {
-                var receivedMessage = await receiverWorkQueue.ReceiveAsync(pipeline).ConfigureAwait(false);
+                var receivedMessage = await receiverWorkQueue.ReceiveAsync(middlewareContext).ConfigureAwait(false);
 
                 Assert.That(receivedMessage, Is.Not.Null);
 
-                await receiverWorkQueue.AcknowledgeAsync(receivedMessage!.AcknowledgementToken, pipeline).ConfigureAwait(false);
+                await receiverWorkQueue.AcknowledgeAsync(receivedMessage!.AcknowledgementToken, middlewareContext).ConfigureAwait(false);
             }
 
             await receiverWorkQueue.TryDisposeAsync().ConfigureAwait(false);

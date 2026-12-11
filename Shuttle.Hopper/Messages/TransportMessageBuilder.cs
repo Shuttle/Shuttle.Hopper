@@ -14,6 +14,12 @@ public class TransportMessageBuilder(TransportMessage transportMessage)
     public bool ShouldSendToSelf { get; private set; }
 
     /// <summary>
+    ///     The name of the additional inbox of this endpoint that a message sent to self should be sent to, if any.
+    ///     When no additional inbox with this name has been configured the message is sent to the primary inbox.
+    /// </summary>
+    public string? SelfInboxName { get; private set; }
+
+    /// <summary>
     ///     The name of the additional inbox of this endpoint that the message should be sent to, if any.
     /// </summary>
     public string? InboxName { get; private set; }
@@ -46,6 +52,20 @@ public class TransportMessageBuilder(TransportMessage transportMessage)
     {
         GuardAgainstMultipleRecipients();
 
+        ShouldSendToSelf = true;
+
+        return this;
+    }
+
+    /// <summary>
+    ///     Sends the message to the additional inbox of this endpoint with the given name.  If no additional inbox with
+    ///     that name has been configured a warning is logged and the message is sent to the primary inbox.
+    /// </summary>
+    public TransportMessageBuilder ToSelf(string inboxName)
+    {
+        GuardAgainstMultipleRecipients();
+
+        SelfInboxName = Guard.AgainstEmpty(inboxName);
         ShouldSendToSelf = true;
 
         return this;

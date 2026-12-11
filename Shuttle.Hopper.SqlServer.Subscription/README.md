@@ -91,7 +91,7 @@ When `ConfigureDatabase` is `true`, the following objects are created automatica
 
 ## How It Works
 
-The `SubscriptionObserver` is automatically added to the `StartupPipeline` during application initialization. When the application starts, it:
+The `SubscriptionMiddleware` is automatically appended to the `StartupMiddleware`, so it runs once the processor thread pools have been started. When the application starts, it:
 
 1. Creates the database schema and `SubscriberMessageType` table if `ConfigureDatabase` is `true`
 2. Registers subscriptions for all configured message types based on the `SubscriptionMode`

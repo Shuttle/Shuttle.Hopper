@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 using Shuttle.Streams;
 
 namespace Shuttle.Hopper.Tests;
@@ -9,7 +9,7 @@ namespace Shuttle.Hopper.Tests;
 ///     An in-memory transport that is safe to use from multiple processor threads concurrently.  Unlike
 ///     <see cref="MemoryTransport" /> the acknowledgement token is unique per receive, which allows the same
 ///     <see cref="TransportMessage.MessageId" /> to be in-flight and re-sent at the same time (which is exactly what
-///     happens when a message is retried by the `ReceivePipelineFailedObserver`).
+///     happens when a message is retried by the `ReceiveFailureMiddleware`).
 /// </summary>
 public class ResilienceTransport(HopperOptions hopperOptions, Uri uri) : ITransport
 {
@@ -38,7 +38,7 @@ public class ResilienceTransport(HopperOptions hopperOptions, Uri uri) : ITransp
     public TransportType Type { get; } = TransportType.Queue;
     public TransportUri Uri { get; } = new(Guard.AgainstNull(uri));
 
-    public async Task SendAsync(Stream stream, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task SendAsync(Stream stream, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         var copy = await Guard.AgainstNull(stream).CopyAsync(cancellationToken).ConfigureAwait(false);
 
@@ -49,7 +49,7 @@ public class ResilienceTransport(HopperOptions hopperOptions, Uri uri) : ITransp
 
         Interlocked.Increment(ref _sendCount);
 
-        await _hopperOptions.MessageSent.InvokeAsync(new(this, copy, pipeline), cancellationToken).ConfigureAwait(false);
+        await _hopperOptions.MessageSent.InvokeAsync(new(this, copy, context), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -61,7 +61,7 @@ public class ResilienceTransport(HopperOptions hopperOptions, Uri uri) : ITransp
         Interlocked.Exchange(ref _receiveFaultCount, count);
     }
 
-    public async Task<ReceivedMessage?> ReceiveAsync(IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task<ReceivedMessage?> ReceiveAsync(IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         if (Volatile.Read(ref _receiveFaultCount) > 0 && Interlocked.Decrement(ref _receiveFaultCount) >= 0)
         {
@@ -86,7 +86,7 @@ public class ResilienceTransport(HopperOptions hopperOptions, Uri uri) : ITransp
 
         var result = new ReceivedMessage(await stream.CopyAsync(cancellationToken).ConfigureAwait(false), acknowledgementToken);
 
-        await _hopperOptions.MessageReceived.InvokeAsync(new(this, result, pipeline), cancellationToken).ConfigureAwait(false);
+        await _hopperOptions.MessageReceived.InvokeAsync(new(this, result, context), cancellationToken).ConfigureAwait(false);
 
         return result;
     }
@@ -96,14 +96,14 @@ public class ResilienceTransport(HopperOptions hopperOptions, Uri uri) : ITransp
         return new(Count > 0);
     }
 
-    public async Task AcknowledgeAsync(object acknowledgementToken, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task AcknowledgeAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         _unacknowledged.TryRemove((Guid)acknowledgementToken, out _);
 
-        await _hopperOptions.MessageAcknowledged.InvokeAsync(new(this, acknowledgementToken, pipeline), cancellationToken).ConfigureAwait(false);
+        await _hopperOptions.MessageAcknowledged.InvokeAsync(new(this, acknowledgementToken, context), cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task ReleaseAsync(object acknowledgementToken, IPipeline pipeline, CancellationToken cancellationToken = default)
+    public async Task ReleaseAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default)
     {
         if (_unacknowledged.TryRemove((Guid)acknowledgementToken, out var stream))
         {
@@ -113,6 +113,6 @@ public class ResilienceTransport(HopperOptions hopperOptions, Uri uri) : ITransp
             }
         }
 
-        await _hopperOptions.MessageReleased.InvokeAsync(new(this, acknowledgementToken, pipeline), cancellationToken).ConfigureAwait(false);
+        await _hopperOptions.MessageReleased.InvokeAsync(new(this, acknowledgementToken, context), cancellationToken).ConfigureAwait(false);
     }
 }

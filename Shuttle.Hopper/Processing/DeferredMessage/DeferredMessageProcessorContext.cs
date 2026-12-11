@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+
 
 namespace Shuttle.Hopper;
 
@@ -22,15 +22,15 @@ public class DeferredMessageProcessorContext(HopperOptions hopperOptions, InboxO
 
     public bool ShouldCheckDeferredMessages => _inboxOptions.DeferredTransportUri != null && DateTimeOffset.UtcNow > NextProcessingAt;
 
-    public async ValueTask<bool> GetResultAsync(IState state, CancellationToken cancellationToken = default)
+    public async ValueTask<bool> GetResultAsync(DeferredMessageState state, CancellationToken cancellationToken = default)
     {
         await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         try
         {
-            var transportMessage = state.GetTransportMessage();
+            var transportMessage = state.TransportMessage;
 
-            if (state.HasDeferredMessageReturned())
+            if (state.DeferredMessageReturned)
             {
                 if (transportMessage != null && transportMessage.MessageId.Equals(_checkpointMessageId))
                 {
@@ -41,7 +41,7 @@ public class DeferredMessageProcessorContext(HopperOptions hopperOptions, InboxO
                 return true;
             }
 
-            if (state.HasReceivedMessage() && transportMessage != null)
+            if (state.ReceivedMessage != null && transportMessage != null)
             {
                 if (transportMessage.IgnoreUntil < IgnoreUntil)
                 {

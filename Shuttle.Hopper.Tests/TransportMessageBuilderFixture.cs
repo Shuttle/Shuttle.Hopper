@@ -40,5 +40,18 @@ public class TransportMessageBuilderFixture
         Assert.Throws<InvalidOperationException>(() => new TransportMessageBuilder(new()).ToSelf().ToInbox("priority"));
         Assert.Throws<InvalidOperationException>(() => new TransportMessageBuilder(new()).WithRecipient("null-transport://./work-transport").ToInbox("priority"));
         Assert.Throws<InvalidOperationException>(() => new TransportMessageBuilder(new()).ToInbox("priority").AsReply());
+        Assert.Throws<InvalidOperationException>(() => new TransportMessageBuilder(new()).ToSelf("priority").ToInbox("priority"));
+        Assert.Throws<InvalidOperationException>(() => new TransportMessageBuilder(new()).ToSelf("priority").ToSelf());
+    }
+
+    [Test]
+    public void Should_be_able_to_send_to_self_using_an_additional_inbox_name()
+    {
+        var builder = new TransportMessageBuilder(new()).ToSelf("priority");
+
+        Assert.That(builder.ShouldSendToSelf, Is.True);
+        Assert.That(builder.SelfInboxName, Is.EqualTo("priority"));
+        Assert.That(builder.InboxName, Is.Null);
+        Assert.That(new TransportMessageBuilder(new()).ToSelf().SelfInboxName, Is.Null);
     }
 }

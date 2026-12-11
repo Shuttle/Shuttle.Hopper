@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 using Shuttle.Platform;
 using Shuttle.Serialization;
 using Shuttle.Threading;
@@ -59,14 +59,79 @@ public static class ServiceCollectionExtensions
             services.TryAddSingleton<IMemoryCache, MemoryCache>();
 
             services.TryAddSingleton<IDeferredMessageProcessorContext, DeferredMessageProcessorContext>();
-            services.TryAddKeyedScoped<IProcessor, DeferredMessageProcessor>("DeferredMessageProcessor");
-            services.TryAddKeyedScoped<IProcessor, InboxProcessor>("InboxProcessor");
-            services.TryAddKeyedScoped<IProcessor, OutboxProcessor>("OutboxProcessor");
+            services.TryAddKeyedScoped<IProcessor>("DeferredMessageProcessor", (serviceProvider, _) =>
+            {
+                var busConfiguration = serviceProvider.GetRequiredService<IBusConfiguration>();
+                var inbox = Guard.AgainstNull(busConfiguration.Inbox);
 
-            services
-                .AddPipelines()
-                .AddPipelinesFrom(typeof(Bus).Assembly)
-                .AddObserversFrom(typeof(Bus).Assembly);
+                // Due deferred messages for an additional inbox that shares the primary inbox's deferred transport
+                // are returned to the work transport of that additional inbox.
+                var additionalInboxWorkTransports = busConfiguration.AdditionalInboxes.Values
+                    .Where(item => item.DeferredTransport == inbox.DeferredTransport)
+                    .Select(item => Guard.AgainstNull(item.WorkTransport))
+                    .ToList();
+
+                return new DeferredMessageProcessor(serviceProvider.GetRequiredService<IDeferredMessageMiddleware>(), serviceProvider.GetRequiredService<IDeferredMessageProcessorContext>(), () => new(inbox, additionalInboxWorkTransports));
+            });
+
+            services.TryAddKeyedScoped<IProcessor>("InboxProcessor", (serviceProvider, _) =>
+            {
+                var inbox = Guard.AgainstNull(serviceProvider.GetRequiredService<IBusConfiguration>().Inbox);
+                var inboxOptions = serviceProvider.GetRequiredService<IOptions<HopperOptions>>().Value.Inbox;
+
+                return new InboxProcessor(serviceProvider.GetRequiredService<IInboxMessageMiddleware>(), () => new(inbox, inboxOptions));
+            });
+
+            services.TryAddKeyedScoped<IProcessor>("OutboxProcessor", (serviceProvider, _) =>
+            {
+                var outbox = Guard.AgainstNull(serviceProvider.GetRequiredService<IBusConfiguration>().Outbox);
+                var outboxOptions = serviceProvider.GetRequiredService<IOptions<HopperOptions>>().Value.Outbox;
+
+                return new OutboxProcessor(serviceProvider.GetRequiredService<IOutboxMiddleware>(), () => new(outbox, outboxOptions));
+            });
+
+            // `AddHopper` may be called more than once (e.g. by a transport's configuration and again by a fixture), whereas
+            // a middleware definition may only be registered once.
+            if (services.All(descriptor => descriptor.ServiceType != typeof(HopperMiddlewareRegistration)))
+            {
+                services.AddSingleton<HopperMiddlewareRegistration>();
+
+                services.AddMiddleware()
+                    .AddMiddlewareFrom(typeof(Bus).Assembly)
+                    .AddMiddleware<StartupMiddleware>(definition => definition
+                        .Add<IConfigureBusMiddleware>()
+                        .Add<ICreatePhysicalTransportsMiddleware>()
+                        .Add<IConfigureThreadPoolsMiddleware>()
+                        .Add<IStartThreadPoolsMiddleware>())
+                    .AddMiddleware<ShutdownMiddleware>(definition => definition
+                        .Add<IDisposeTransportsMiddleware>())
+                    .AddMiddleware<InboxMessageMiddleware>(definition => definition
+                        .Add<IReceiveFailureMiddleware>()
+                        .Add<IReceiveWorkMessageMiddleware>()
+                        .Add<IDeserializeTransportMessageMiddleware>()
+                        .Add<IDeferTransportMessageMiddleware>()
+                        .Add<IDeserializeMessageMiddleware>()
+                        .Add<IHandleMessageMiddleware>()
+                        .Add<IAcknowledgeMessageMiddleware>())
+                    .AddMiddleware<DeferredMessageMiddleware>(definition => definition
+                        .Add<IDeferredMessageFailureMiddleware>()
+                        .Add<IReceiveDeferredMessageMiddleware>()
+                        .Add<IDeserializeTransportMessageMiddleware>()
+                        .Add<IProcessDeferredMessageMiddleware>())
+                    .AddMiddleware<OutboxMiddleware>(definition => definition
+                        .Add<IOutboxFailureMiddleware>()
+                        .Add<IReceiveWorkMessageMiddleware>()
+                        .Add<IDeserializeTransportMessageMiddleware>()
+                        .Add<ISendOutboxMessageMiddleware>()
+                        .Add<IAcknowledgeMessageMiddleware>())
+                    .AddMiddleware<TransportMessageMiddleware>(definition => definition
+                        .Add<IAssembleMessageMiddleware>()
+                        .Add<ISerializeMessageMiddleware>())
+                    .AddMiddleware<DispatchTransportMessageMiddleware>(definition => definition
+                        .Add<IFindMessageRouteMiddleware>()
+                        .Add<ISerializeTransportMessageMiddleware>()
+                        .Add<ISendTransportMessageMiddleware>());
+            }
 
             services
                 .AddThreading()
@@ -104,3 +169,8 @@ public static class ServiceCollectionExtensions
         }
     }
 }
+
+/// <summary>
+///     Marks that the Hopper middleware definitions have been registered.
+/// </summary>
+internal sealed class HopperMiddlewareRegistration;

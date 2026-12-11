@@ -23,5 +23,5 @@ services:
       ACCEPT_EULA: "Y"
     ports:
       - "5672:5672" # AMQP
-      - "9092:9092" # Kafka endpoint
+      - "19092:9092" # Kafka endpoint (host port 9092 is left to the Kafka broker)
       - "5300:5300" # health

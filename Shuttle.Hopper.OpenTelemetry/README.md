@@ -1,6 +1,6 @@
 # OpenTelemetry
 
-Adds OpenTelemetry-compatible metrics and distributed tracing to Shuttle.Hopper by observing the events already exposed on `HopperOptions` and `PipelineOptions` — no changes are required to your handlers or `ITransport` implementations.
+Adds OpenTelemetry-compatible metrics and distributed tracing to Shuttle.Hopper by observing the events already exposed on `HopperOptions` and `MiddlewareOptions`, and by inserting two middleware into Hopper's composite middleware — no changes are required to your handlers or `ITransport` implementations.
 
 ## Installation
 
@@ -15,10 +15,10 @@ services.AddHopper()
     .AddOpenTelemetry();
 ```
 
-This wires two things onto the shared `HopperOptions` / `PipelineOptions`:
+This wires two things onto the shared `HopperOptions` / `MiddlewareOptions` and the middleware definitions:
 
 - **Metrics** – every `ITransport`-facing event on `HopperOptions` (message sent / received / acknowledged / released, not-handled, handler and deserialization exceptions, transport created / disposed, transport operations, deferred-message events) is recorded against a `Meter` named `Shuttle.Hopper`.
-- **Tracing** – every pipeline execution (inbox, outbox, send, dispatch, deferred, startup, shutdown) is wrapped in an `Activity` from an `ActivitySource` named `Shuttle.Hopper`, and each inbound message gets its own child span covering its handler invocation.
+- **Tracing** – every composite middleware invocation (inbox, outbox, send, dispatch, deferred, startup, shutdown) is wrapped in an `Activity` from an `ActivitySource` named `Shuttle.Hopper`, and each inbound message gets its own child span covering its handler invocation.
 
 The instrumentation is built on `System.Diagnostics.ActivitySource` / `System.Diagnostics.Metrics.Meter` directly, so this package has no dependency on the `OpenTelemetry` SDK — it only becomes "live" once something subscribes to those names, for example:
 
@@ -50,12 +50,12 @@ Transport-scoped counters carry `hopper.transport.scheme` and `hopper.transport.
 
 ## Tracing
 
-- Every pipeline execution (`InboxMessagePipeline`, `OutboxPipeline`, `TransportMessagePipeline`, `DispatchTransportMessagePipeline`, `DeferredMessagePipeline`, `StartupPipeline`, `ShutdownPipeline`) produces an `Activity` named after the pipeline type, parented to whatever `Activity.Current` is ambient at the time — a caller's own span, an incoming ASP.NET Core request span, or none.
-- **Send** – once the outgoing `TransportMessage` has been assembled, the current trace context (`traceparent` / `tracestate`) and any `Activity.Current` baggage are written to `TransportMessage.Headers`, using the same header names the W3C Trace Context and Baggage specifications use for HTTP. The same context therefore propagates correctly whether the next hop is HTTP or a queue.
-- **Receive** – once the message has been deserialized, those headers are extracted and used as the parent for a new child `Activity` named after the message type, covering exactly the handler invocation. It is tagged with `hopper.message.id`, `hopper.message.type` and, where present, `hopper.message.correlation_id`.
-- A failed pipeline marks whichever `Activity` is open (the message-level one if handling had started, otherwise the pipeline-level one) with `ActivityStatusCode.Error` and records the exception via `Activity.AddException`.
+- Every composite middleware invocation (`InboxMessageMiddleware`, `OutboxMiddleware`, `TransportMessageMiddleware`, `DispatchTransportMessageMiddleware`, `DeferredMessageMiddleware`, `StartupMiddleware`, `ShutdownMiddleware`) produces an `Activity` named after the composite middleware type, parented to whatever `Activity.Current` is ambient at the time — a caller's own span, an incoming ASP.NET Core request span, or none.
+- **Send** – the `TraceContextMiddleware`, inserted after the `IAssembleMessageMiddleware`, writes the current trace context (`traceparent` / `tracestate`) and any `Activity.Current` baggage to `TransportMessage.Headers`, using the same header names the W3C Trace Context and Baggage specifications use for HTTP. The same context therefore propagates correctly whether the next hop is HTTP or a queue.
+- **Receive** – the `MessageActivityMiddleware`, inserted before the `IHandleMessageMiddleware`, extracts those headers and uses them as the parent for a new child `Activity` named after the message type. The activity wraps the handler invocation and the acknowledgement, and is `Activity.Current` within the message handler. It is tagged with `hopper.message.id`, `hopper.message.type` and, where present, `hopper.message.correlation_id`.
+- A failure marks the message-level `Activity` (when handling had started) and the composite-level `Activity` with `ActivityStatusCode.Error` and records the exception via `Activity.AddException`, also when a failure middleware then handles the exception.
 
 ## Extension points
 
 - `HopperTelemetry.ActivitySource` / `HopperTelemetry.Meter` – the shared instances used throughout; exposed so you can add your own spans or measurements under the same names.
-- `TraceContext.Inject` / `TraceContext.ExtractContext` / `TraceContext.ExtractBaggage` – the W3C header propagation helpers, exposed for use outside the standard pipeline hooks (for example, in a custom `ITransport` or an HTTP integration layer).
+- `TraceContext.Inject` / `TraceContext.ExtractContext` / `TraceContext.ExtractBaggage` – the W3C header propagation helpers, exposed for use outside the standard middleware (for example, in a custom `ITransport` or an HTTP integration layer).

@@ -1,5 +1,5 @@
 ﻿using System.Reflection.Emit;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper;
 
@@ -14,7 +14,7 @@ internal class HandlerContextConstructorInvoker
         var dynamicMethod = new DynamicMethod(string.Empty, typeof(object),
         [
             typeof(IMessageSender),
-            typeof(IState),
+            typeof(IMiddlewareContext<IInboxMessageState>),
             typeof(object)
         ], HandlerContextType.Module);
 
@@ -29,7 +29,7 @@ internal class HandlerContextConstructorInvoker
         var constructorInfo = contextType.GetConstructor(
         [
             typeof(IMessageSender),
-            typeof(IState),
+            typeof(IMiddlewareContext<IInboxMessageState>),
             messageType
         ]);
 
@@ -44,10 +44,10 @@ internal class HandlerContextConstructorInvoker
         _constructorInvoker = (ConstructorInvokeHandler)dynamicMethod.CreateDelegate(typeof(ConstructorInvokeHandler));
     }
 
-    public object CreateHandlerContext(IMessageSender messageSender, IState state, object message)
+    public object CreateHandlerContext(IMessageSender messageSender, IMiddlewareContext<IInboxMessageState> context, object message)
     {
-        return _constructorInvoker(messageSender, state, message);
+        return _constructorInvoker(messageSender, context, message);
     }
 
-    private delegate object ConstructorInvokeHandler(IMessageSender messageSender, IState state, object message);
+    private delegate object ConstructorInvokeHandler(IMessageSender messageSender, IMiddlewareContext<IInboxMessageState> context, object message);
 }

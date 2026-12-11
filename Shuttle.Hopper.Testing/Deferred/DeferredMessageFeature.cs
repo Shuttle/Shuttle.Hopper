@@ -1,42 +1,40 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper.Testing;
 
-public class DeferredMessageFeature :
-    IPipelineObserver<MessageHandled>,
-    IPipelineObserver<DeferredMessageProcessed>,
-    IDisposable
+/// <summary>
+///     Counts the messages that the inbox has handled (the `IAcknowledgeMessageMiddleware` starts) and the deferred messages
+///     that have been returned to the inbox (the `IProcessDeferredMessageMiddleware` completes).
+/// </summary>
+public class DeferredMessageFeature : IDisposable
 {
-    private readonly PipelineOptions _pipelineOptions;
     private readonly int _deferredMessageCount;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly ILogger<DeferredMessageFeature> _logger;
+    private readonly MiddlewareOptions _middlewareOptions;
 
-    public DeferredMessageFeature(IOptions<MessageCountOptions> messageCountOptions, IOptions<PipelineOptions> pipelineOptions, ILogger<DeferredMessageFeature>? logger = null)
+    public DeferredMessageFeature(IOptions<MessageCountOptions> messageCountOptions, IOptions<MiddlewareOptions> middlewareOptions, ILogger<DeferredMessageFeature>? logger = null)
     {
         _deferredMessageCount = Guard.AgainstNull(Guard.AgainstNull(messageCountOptions).Value).MessageCount;
-        _pipelineOptions = Guard.AgainstNull(Guard.AgainstNull(pipelineOptions).Value);
+        _middlewareOptions = Guard.AgainstNull(Guard.AgainstNull(middlewareOptions).Value);
         _logger = logger ?? NullLogger<DeferredMessageFeature>.Instance;
 
-        _pipelineOptions.PipelineStarting += PipelineStarting;
-    }
-
-    private Task PipelineStarting(PipelineEventArgs eventArgs, CancellationToken cancellationToken)
-    {
-        if (eventArgs.Pipeline.GetType() == typeof(InboxMessagePipeline) || eventArgs.Pipeline.GetType() == typeof(DeferredMessagePipeline))
-        {
-            eventArgs.Pipeline.AddObserver(this);
-        }
-
-        return Task.CompletedTask;
+        _middlewareOptions.MiddlewareStarting += MiddlewareStarting;
+        _middlewareOptions.MiddlewareCompleted += MiddlewareCompleted;
     }
 
     public int NumberOfDeferredMessagesReturned { get; private set; }
     public int NumberOfMessagesHandled { get; private set; }
+
+    public void Dispose()
+    {
+        _middlewareOptions.MiddlewareStarting -= MiddlewareStarting;
+        _middlewareOptions.MiddlewareCompleted -= MiddlewareCompleted;
+    }
 
     public async ValueTask<bool> HasPendingDeferredMessagesAsync()
     {
@@ -52,8 +50,13 @@ public class DeferredMessageFeature :
         }
     }
 
-    public async Task ExecuteAsync(IPipelineContext<MessageHandled> pipelineContext, CancellationToken cancellationToken = default)
+    private async Task MiddlewareStarting(MiddlewareEventArgs eventArgs, CancellationToken cancellationToken)
     {
+        if (eventArgs.Context.MiddlewareType != typeof(InboxMessageMiddleware) || eventArgs.MiddlewareType != typeof(IAcknowledgeMessageMiddleware))
+        {
+            return;
+        }
+
         _logger.LogInformation("[MessageHandled]");
 
         await _lock.WaitAsync(cancellationToken);
@@ -68,9 +71,14 @@ public class DeferredMessageFeature :
         }
     }
 
-    public async Task ExecuteAsync(IPipelineContext<DeferredMessageProcessed> pipelineContext, CancellationToken cancellationToken = default)
+    private async Task MiddlewareCompleted(MiddlewareEventArgs eventArgs, CancellationToken cancellationToken)
     {
-        var hasDeferredMessageReturned = pipelineContext.Pipeline.State.HasDeferredMessageReturned();
+        if (eventArgs.MiddlewareType != typeof(IProcessDeferredMessageMiddleware) || eventArgs.Context.State is not DeferredMessageState state)
+        {
+            return;
+        }
+
+        var hasDeferredMessageReturned = state.DeferredMessageReturned;
 
         _logger.LogInformation($"[DeferredMessageProcessed] : deferred message returned = '{hasDeferredMessageReturned}'");
 
@@ -89,10 +97,5 @@ public class DeferredMessageFeature :
         {
             _lock.Release();
         }
-    }
-
-    public void Dispose()
-    {
-        _pipelineOptions.PipelineStarting -= PipelineStarting;
     }
 }

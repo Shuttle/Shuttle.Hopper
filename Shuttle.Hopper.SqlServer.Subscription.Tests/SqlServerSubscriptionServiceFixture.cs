@@ -1,11 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using Moq;
 using NUnit.Framework;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper.SqlServer.Subscription.Tests;
 
@@ -72,8 +70,6 @@ public class SqlServerSubscriptionServiceFixture
         
         var serviceProvider = services.BuildServiceProvider();
 
-        _ = serviceProvider.GetServices<IHostedService>().OfType<SubscriptionHostedService>().First();
-
         try
         {
             await using var dbContext = await serviceProvider.GetRequiredService<IDbContextFactory<SqlServerSubscriptionDbContext>>().CreateDbContextAsync();
@@ -87,11 +83,7 @@ public class SqlServerSubscriptionServiceFixture
 
         var subscriptionService = serviceProvider.GetRequiredService<ISubscriptionService>();
 
-        var pipelineOptions = Options.Create(new PipelineOptions());
-
-        await serviceProvider.GetRequiredService<SubscriptionObserver>().ExecuteAsync(new PipelineContext<Started>(new Pipeline(pipelineOptions, new Mock<IServiceProvider>().Object)));
-
-        await serviceProvider.GetServices<IHostedService>().OfType<SubscriptionHostedService>().First().StopAsync(CancellationToken.None);
+        await serviceProvider.GetRequiredService<ISubscriptionMiddleware>().InvokeAsync(new MiddlewareContext<object>(typeof(object), new(), new Mock<IServiceProvider>().Object), _ => Task.CompletedTask);
 
         return subscriptionService;
     }

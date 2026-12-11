@@ -135,7 +135,73 @@ services.AddHopper(options => { ... })
 
 ## Transports
 
-Shuttle.Hopper abstracts over physical transport implementations via the `ITransport` and `ITransportFactory` interfaces. To perform actual message passing, you'll need to install an implementation package suited for your infrastructure (e.g., MSMQ, RabbitMQ, Azure Service Bus) and ensure its transport factory is registered. Depending on the transport, you may also define `UriMappingOptions` to map your application's abstract logical URIs to physical queue locations.
+Shuttle.Hopper abstracts over physical transport implementations via the `ITransport` and `ITransportFactory` interfaces. To perform actual message passing, you'll need to install an implementation package suited for your infrastructure (e.g., `Shuttle.Hopper.RabbitMQ`, `Shuttle.Hopper.AzureStorageQueues` or `Shuttle.Hopper.Kafka`; see [Packages](#packages)) and ensure its transport factory is registered. Depending on the transport, you may also define `UriMappingOptions` to map your application's abstract logical URIs to physical queue locations.
+
+### Implementing a transport
+
+An `ITransport` implementation receives the `IMiddlewareContext` of the middleware invocation in which each operation is performed:
+
+```csharp
+public interface ITransport
+{
+    TransportType Type { get; }
+    TransportUri Uri { get; }
+    ValueTask<bool> HasPendingAsync(CancellationToken cancellationToken = default);
+    Task AcknowledgeAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default);
+    Task<ReceivedMessage?> ReceiveAsync(IMiddlewareContext context, CancellationToken cancellationToken = default);
+    Task ReleaseAsync(object acknowledgementToken, IMiddlewareContext context, CancellationToken cancellationToken = default);
+    Task SendAsync(Stream stream, IMiddlewareContext context, CancellationToken cancellationToken = default);
+}
+```
+
+The `TransportMessage` of the invocation, when there is one, is available using `context.GetTransportMessage()`, and data added by other middleware is available from `context.Features`.
+
+## Middleware
+
+All message processing is performed by composite middleware from [Shuttle.Middleware](https://github.com/Shuttle/Shuttle.Middleware), which replaced `Shuttle.Pipelines` (and its pipelines, observers and `IState`) in version `23.0.0`. Each composite middleware invokes an ordered chain of middleware, and each middleware type is a named anchor, so functionality can be inserted before or after, can replace, or can remove any part of the processing without changing Hopper itself.
+
+| Composite middleware | Purpose | Middleware (in order) |
+| --- | --- | --- |
+| `StartupMiddleware` | Starts the bus. | `IConfigureBusMiddleware`, `ICreatePhysicalTransportsMiddleware`, `IConfigureThreadPoolsMiddleware`, `IStartThreadPoolsMiddleware` |
+| `ShutdownMiddleware` | Stops the bus. | `IDisposeTransportsMiddleware` |
+| `InboxMessageMiddleware` | Receives, and handles, the next message on an inbox. | `IReceiveFailureMiddleware`, `IReceiveWorkMessageMiddleware`, `IDeserializeTransportMessageMiddleware`, `IDeferTransportMessageMiddleware`, `IDeserializeMessageMiddleware`, `IHandleMessageMiddleware`, `IAcknowledgeMessageMiddleware` |
+| `DeferredMessageMiddleware` | Returns the next deferred message, when it is due, to its work transport. | `IDeferredMessageFailureMiddleware`, `IReceiveDeferredMessageMiddleware`, `IDeserializeTransportMessageMiddleware`, `IProcessDeferredMessageMiddleware` |
+| `OutboxMiddleware` | Sends the next message on the outbox to its recipient. | `IOutboxFailureMiddleware`, `IReceiveWorkMessageMiddleware`, `IDeserializeTransportMessageMiddleware`, `ISendOutboxMessageMiddleware`, `IAcknowledgeMessageMiddleware` |
+| `TransportMessageMiddleware` | Creates the `TransportMessage` for a message that is sent or published. | `IAssembleMessageMiddleware`, `ISerializeMessageMiddleware` |
+| `DispatchTransportMessageMiddleware` | Sends a `TransportMessage` to its recipient. | `IFindMessageRouteMiddleware`, `ISerializeTransportMessageMiddleware`, `ISendTransportMessageMiddleware` |
+
+Every invocation receives a new state instance (e.g. `InboxMessageState`). Middleware depend on read-only capability interfaces of the state, such as `ITransportMessageState`, `IReceivedMessageState`, `IMessageState`, `IMessageFailureState` and `IInboxMessageState`, so a middleware written against an interface may be used in any composite middleware whose state implements it.
+
+### Adding middleware
+
+The following middleware runs around the message handler of every inbox message:
+
+```csharp
+public interface IAuditMiddleware : IMiddleware<IInboxMessageState>;
+
+public class AuditMiddleware(ILogger<AuditMiddleware> logger) : IAuditMiddleware
+{
+    public async Task InvokeAsync(IMiddlewareContext<IInboxMessageState> context, MiddlewareDelegate next, CancellationToken cancellationToken = default)
+    {
+        await next(cancellationToken);
+
+        if (context.State.MessageHandlerInvoked)
+        {
+            logger.LogInformation("Handled message '{MessageType}'.", context.State.TransportMessage?.MessageType);
+        }
+    }
+}
+
+services.AddHopper(options => { ... });
+
+services.AddMiddleware()
+    .AddMiddleware<IAuditMiddleware, AuditMiddleware>()
+    .ConfigureMiddleware<InboxMessageMiddleware>(definition => definition.InsertBefore<IHandleMessageMiddleware, IAuditMiddleware>());
+```
+
+A middleware either calls `next` or calls `context.Abort()`. Exceptions propagate up the chain to the failure middleware (`IReceiveFailureMiddleware`, `IOutboxFailureMiddleware`, `IDeferredMessageFailureMiddleware`) at the start of the receiving composite middleware, which applies the `IBusPolicy`.
+
+The middleware context of an inbox invocation is available to a message handler using `IHandlerContext.Context`, and all event arguments that are raised within a middleware invocation (e.g. `MessageReceivedEventArgs`, `HandlerExceptionEventArgs`) derive from `MiddlewareContextEventArgs`, which exposes its `Context`.
 
 ## Processing Concepts
 
@@ -225,6 +291,7 @@ await bus.SendAsync(new ProcessOrder(), builder => builder.ToInbox("priority"));
 The following semantics apply:
 
 *   `ToInbox` sets the message's `RecipientInboxWorkTransportUri` to the additional inbox's work transport uri. It may not be combined with `ToSelf`, `AsReply` or `WithRecipient`, and sending to a name that has not been configured throws an `InvalidOperationException`.
+*   `ToSelf(name)` sends the message to the additional inbox with the given name. Unlike `ToInbox`, a name that has not been configured does not throw: a warning is logged and the message is sent to the primary inbox, as with `ToSelf()`. This allows an endpoint to target an optional additional inbox that may not be configured in every deployment.
 *   `SenderInboxWorkTransportUri` and `ToSelf()` use the primary inbox, which remains the endpoint's identity. Replies to messages taken from an additional inbox therefore arrive on the primary inbox, and a handler that sends a message using `ToSelf()` sends it to the primary inbox.
 *   Subscriptions and published events target the primary inbox only. Additional inboxes are intended for direct sends using `ToInbox`, `WithRecipient` or message routes.
 *   A deferred message (including a failed message that is retried after an ignore duration) that is parked on the primary inbox's deferred transport is returned to the additional inbox whose work transport uri matches the message's `RecipientInboxWorkTransportUri`; any other message is returned to the primary inbox. The match is on the work transport's `Uri`, which a transport may normalise (for instance by replacing a `.` host with the machine name), so a recipient written in another form (or, for a `resolver://` inbox, using the resolved uri) does not match, and the path is case-sensitive. `ToInbox` always produces a matching recipient. A message placed on an additional inbox queue with a different or empty recipient moves to the primary inbox after its first deferral. An additional inbox with its own deferred transport always receives its deferred messages back.

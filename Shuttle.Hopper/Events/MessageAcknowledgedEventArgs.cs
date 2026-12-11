@@ -1,9 +1,9 @@
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper;
 
-public class MessageAcknowledgedEventArgs(ITransport transport, object acknowledgementToken, IPipeline pipeline) : PipelineEventArgs(pipeline)
+public class MessageAcknowledgedEventArgs(ITransport transport, object acknowledgementToken, IMiddlewareContext context) : MiddlewareContextEventArgs(context)
 {
     public object AcknowledgementToken { get; } = Guard.AgainstNull(acknowledgementToken);
     public ITransport Transport { get; } = Guard.AgainstNull(transport);

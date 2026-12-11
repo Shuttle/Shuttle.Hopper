@@ -79,6 +79,15 @@ namespace Shuttle.Hopper {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Mapped delegates have to be async..
+        /// </summary>
+        public static string AsyncDelegateRequiredException {
+            get {
+                return ResourceManager.GetString("AsyncDelegateRequiredException", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The bus instance has already been started..
         /// </summary>
         public static string BusInstanceAlreadyStarted {
@@ -232,7 +241,7 @@ namespace Shuttle.Hopper {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to No handler has been registered for message type &apos;{0}&apos;.  The message (id &apos;{1}&apos;) could not be moved to the error transport as no error transport has been set in the pipeline state..
+        ///   Looks up a localized string similar to No handler has been registered for message type &apos;{0}&apos;.  The message (id &apos;{1}&apos;) could not be moved to the error transport as no error transport has been set in the middleware state..
         /// </summary>
         public static string MessageNotHandledMissingErrorTransportFailure {
             get {
@@ -241,7 +250,7 @@ namespace Shuttle.Hopper {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to No handler has been registered for message type &apos;{0}&apos;.  Cannot find the work transport in the pipeline state..
+        ///   Looks up a localized string similar to No handler has been registered for message type &apos;{0}&apos;.  Cannot find the work transport in the middleware state..
         /// </summary>
         public static string MessageNotHandledMissingWorkTransportFailure {
             get {

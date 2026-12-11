@@ -1,5 +1,5 @@
 ﻿using Shuttle.Extensions.Options;
-using Shuttle.Pipelines;
+
 
 namespace Shuttle.Hopper;
 
@@ -56,7 +56,7 @@ public class HopperOptions
     /// <summary>
     /// Called when a deferred message has been returned to the inbox work queue.
     /// </summary>
-    public AsyncEvent<PipelineEventArgs> DeferredMessageReturned { get; set; } = new();
+    public AsyncEvent<MiddlewareContextEventArgs> DeferredMessageReturned { get; set; } = new();
     public List<MessageRouteOptions> MessageRoutes { get; set; } = [];
     /// <summary>
     /// Called when a message has been sent to the transport.

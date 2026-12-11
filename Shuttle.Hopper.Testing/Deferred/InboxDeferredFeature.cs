@@ -1,43 +1,38 @@
 using Microsoft.Extensions.Options;
 using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper.Testing;
 
-public class InboxDeferredFeature :
-    IPipelineObserver<TransportMessageDeserialized>,
-    IDisposable
+/// <summary>
+///     Captures the transport message that the inbox has deserialized, i.e. when the `IDeferTransportMessageMiddleware`
+///     starts.
+/// </summary>
+public class InboxDeferredFeature : IDisposable
 {
-    private readonly PipelineOptions _pipelineOptions;
+    private readonly MiddlewareOptions _middlewareOptions;
 
-    public InboxDeferredFeature(IOptions<PipelineOptions> pipelineOptions)
+    public InboxDeferredFeature(IOptions<MiddlewareOptions> middlewareOptions)
     {
-        _pipelineOptions = Guard.AgainstNull(Guard.AgainstNull(pipelineOptions).Value);
-        
-        _pipelineOptions.PipelineStarting += PipelineStarting;
-    }
+        _middlewareOptions = Guard.AgainstNull(Guard.AgainstNull(middlewareOptions).Value);
 
-    private Task PipelineStarting(PipelineEventArgs eventArgs, CancellationToken cancellationToken)
-    {
-        if (eventArgs.Pipeline.GetType() == typeof(InboxMessagePipeline))
-        {
-            eventArgs.Pipeline.AddObserver(this);
-        }
-
-        return Task.CompletedTask;
+        _middlewareOptions.MiddlewareStarting += MiddlewareStarting;
     }
 
     public TransportMessage? TransportMessage { get; private set; }
 
-    public async Task ExecuteAsync(IPipelineContext<TransportMessageDeserialized> pipelineContext, CancellationToken cancellationToken = default)
-    {
-        TransportMessage = Guard.AgainstNull(Guard.AgainstNull(pipelineContext).Pipeline.State.GetTransportMessage());
-
-        await Task.CompletedTask.ConfigureAwait(false);
-    }
-
     public void Dispose()
     {
-        _pipelineOptions.PipelineStarting -= PipelineStarting;
+        _middlewareOptions.MiddlewareStarting -= MiddlewareStarting;
+    }
+
+    private Task MiddlewareStarting(MiddlewareEventArgs eventArgs, CancellationToken cancellationToken)
+    {
+        if (eventArgs.Context.MiddlewareType == typeof(InboxMessageMiddleware) && eventArgs.MiddlewareType == typeof(IDeferTransportMessageMiddleware))
+        {
+            TransportMessage = Guard.AgainstNull(eventArgs.Context.GetTransportMessage());
+        }
+
+        return Task.CompletedTask;
     }
 }

@@ -1,5 +1,5 @@
 ﻿using Shuttle.Contract;
-using Shuttle.Pipelines;
+using Shuttle.Middleware;
 
 namespace Shuttle.Hopper.Tests;
 
@@ -7,9 +7,9 @@ public class FakeMessageHandlerInvoker : IMessageHandlerInvoker
 {
     private readonly Dictionary<string, int> _invokeCounts = new();
 
-    public async ValueTask<bool> InvokeAsync(IPipelineContext<HandleMessage> pipelineContext, CancellationToken cancellationToken = default)
+    public async ValueTask<bool> InvokeAsync(IMiddlewareContext<IInboxMessageState> context, CancellationToken cancellationToken = default)
     {
-        var transportMessage = Guard.AgainstNull(pipelineContext.Pipeline.State.GetTransportMessage());
+        var transportMessage = Guard.AgainstNull(context.State.TransportMessage);
         var messageType = transportMessage.MessageType;
 
         _invokeCounts.TryGetValue(messageType, out var count);

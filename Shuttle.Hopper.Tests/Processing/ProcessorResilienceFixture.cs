@@ -111,7 +111,7 @@ public class ProcessorResilienceFixture
         {
             Assert.That(context.OrphanedThreads, Is.Empty, $"One or more processor threads exited while the endpoint was still running:{Environment.NewLine}{context.OrphanedThreadsText}");
             Assert.That(completed, Is.True, $"Processing stalled: handled = {tracker.HandledCount} / expected = {messageCount * 3}; error transport = {context.ErrorTransport.SendCount} / expected = {messageCount}.");
-            Assert.That(context.ProcessorExceptions, Is.Empty, $"The processor threads reported exceptions that the pipelines should have handled:{Environment.NewLine}{context.ProcessorExceptionsText}");
+            Assert.That(context.ProcessorExceptions, Is.Empty, $"The processor threads reported exceptions that the middleware should have handled:{Environment.NewLine}{context.ProcessorExceptionsText}");
             Assert.That(context.WorkTransport.Count, Is.Zero, "The inbox work transport still contains messages.");
             Assert.That(context.WorkTransport.UnacknowledgedCount, Is.Zero, "The inbox work transport still has unacknowledged messages.");
             Assert.That(context.DeferredTransport.Count, Is.Zero, "The deferred transport still contains messages.");
@@ -123,7 +123,7 @@ public class ProcessorResilienceFixture
     [Test]
     public async Task Should_recover_from_a_transient_deferred_transport_failure()
     {
-        // A transport fault within the deferred message pipeline has to be handled by that pipeline: the deferred
+        // A transport fault within the deferred message middleware has to be handled by that middleware: the deferred
         // message has to be released, the processor context has to be given a result (so that the reset interval is
         // applied rather than the thread spinning without any backoff) and the fault may not reach the thread.
         var tracker = new ResilienceTracker();
@@ -153,7 +153,7 @@ public class ProcessorResilienceFixture
         {
             Assert.That(context.OrphanedThreads, Is.Empty, $"One or more processor threads exited while the endpoint was still running:{Environment.NewLine}{context.OrphanedThreadsText}");
             Assert.That(completed, Is.True, "The deferred message was never returned to the inbox work transport.");
-            Assert.That(context.ProcessorExceptions, Is.Empty, $"The {faultCount} injected transport faults should have been handled by the deferred message pipeline rather than reaching the processor thread:{Environment.NewLine}{context.ProcessorExceptionsText}");
+            Assert.That(context.ProcessorExceptions, Is.Empty, $"The {faultCount} injected transport faults should have been handled by the deferred message middleware rather than reaching the processor thread:{Environment.NewLine}{context.ProcessorExceptionsText}");
             Assert.That(context.DeferredTransport.UnacknowledgedCount, Is.Zero, "The deferred transport still has unacknowledged messages.");
             Assert.That(context.DeferredExecutionCount, Is.LessThan(maximumDeferredExecutions), $"The deferred message processor ran {context.DeferredExecutionCount} times, so no backoff is being applied between iterations.");
         });
@@ -238,7 +238,7 @@ public class ProcessorResilienceFixture
         {
             Assert.That(orphanedThreads, Is.Empty, $"One or more processor threads exited while the endpoint was still running:{Environment.NewLine}{string.Join(Environment.NewLine, orphanedThreads)}");
             Assert.That(completed, Is.True, $"Processing stalled: handled = {tracker.HandledCount} / expected = {expectedHandledCount}; error transport = {context.ErrorTransport.SendCount} / expected = {expectedErrorCount}.");
-            Assert.That(processorExceptions, Is.Empty, $"The processor threads reported exceptions that the pipelines should have handled:{Environment.NewLine}{string.Join(Environment.NewLine, processorExceptions)}");
+            Assert.That(processorExceptions, Is.Empty, $"The processor threads reported exceptions that the middleware should have handled:{Environment.NewLine}{string.Join(Environment.NewLine, processorExceptions)}");
             Assert.That(context.WorkTransport.Count, Is.Zero, "The inbox work transport still contains messages.");
             Assert.That(context.WorkTransport.UnacknowledgedCount, Is.Zero, "The inbox work transport still has unacknowledged messages.");
             Assert.That(context.PriorityWorkTransport.Count, Is.Zero, "The additional inbox work transport still contains messages.");

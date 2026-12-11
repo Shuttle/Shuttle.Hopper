@@ -19,6 +19,9 @@ public static class LogMessage
     private static readonly Action<ILogger, string, string, Exception?> MessageReleasedDelegate =
         LoggerMessage.Define<string, string>(LogLevel.Trace, new(1004, nameof(MessageReleased)), "Message released on transport {TransportName} ({Scheme})");
 
+    private static readonly Action<ILogger, string, string, Exception?> SendToSelfInboxNotFoundDelegate =
+        LoggerMessage.Define<string, string>(LogLevel.Warning, new(1005, nameof(SendToSelfInboxNotFound)), "No additional inbox named '{InboxName}' has been configured; message of type {MessageType} sent to the primary inbox instead");
+
     public static void Operation(ILogger logger, string scheme, string transportName, string operation) =>
         OperationDelegate(logger, scheme, transportName, operation, null);
 
@@ -33,4 +36,7 @@ public static class LogMessage
 
     public static void MessageReleased(ILogger logger, string scheme, string transportName) =>
         MessageReleasedDelegate(logger, scheme, transportName, null);
+
+    public static void SendToSelfInboxNotFound(ILogger logger, string inboxName, string messageType) =>
+        SendToSelfInboxNotFoundDelegate(logger, inboxName, messageType, null);
 }

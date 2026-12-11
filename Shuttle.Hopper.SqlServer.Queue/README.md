@@ -44,6 +44,8 @@ services.AddHopper()
     });
 ```
 
+`UseOutboxDbContext<TDbContext>()` inserts an `OutboxTransactionMiddleware<TDbContext>` before the `ISendTransportMessageMiddleware` of the `DispatchTransportMessageMiddleware`. It places the current transaction of the scoped `TDbContext` in the middleware context's features (`OutboxTransactionFeature`), and a message that is sent to a `sqlserver://` outbox work transport is then inserted using that transaction, so it is committed, or rolled back, along with the `TDbContext`. When there is no current transaction, or the transport is not the outbox, the message is inserted in its own (suppressed) transaction.
+
 The default JSON settings structure is as follows:
 
 ```json
@@ -51,8 +53,10 @@ The default JSON settings structure is as follows:
   "Shuttle": {
     "Hopper": {
       "SqlServerQueue": {
-        "ConnectionString": "connection-string",
-        "Schema": "dbo"
+        "shuttle": {
+          "ConnectionString": "connection-string",
+          "Schema": "dbo"
+        }
       }
     }
   }
@@ -65,4 +69,3 @@ The default JSON settings structure is as follows:
 | --- | --- | --- | 
 | `ConnectionString` | | The server connection string. |
 | `Schema` | `dbo` | The database schema to use. |
-| `GetOutboxTransactionAsync` | `null` | Optional delegate to obtain an outbox transaction for transactional message processing. |

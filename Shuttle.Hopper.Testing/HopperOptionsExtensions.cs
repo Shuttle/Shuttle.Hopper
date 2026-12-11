@@ -41,7 +41,7 @@ public static class HopperOptionsExtensions
 
             hopperOptions.MessageSent += (eventArgs, _) =>
             {
-                logger.LogInformation("[{Scheme}.MessageSent] : queue = '{TransportName}' / type = '{MessageType}'", eventArgs.Transport.Uri.Uri.Scheme, eventArgs.Transport.Uri.TransportName, eventArgs.Pipeline.State.GetTransportMessage()?.MessageType);
+                logger.LogInformation("[{Scheme}.MessageSent] : queue = '{TransportName}' / type = '{MessageType}'", eventArgs.Transport.Uri.Uri.Scheme, eventArgs.Transport.Uri.TransportName, eventArgs.Context.GetTransportMessage()?.MessageType);
 
                 return Task.CompletedTask;
             };
