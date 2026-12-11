@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Moq;
 using NUnit.Framework;
 using Shuttle.Contract;
@@ -80,5 +81,36 @@ public class AssembleMessageMiddlewareFixture
 
         Assert.That(await middleware.ExecuteAsync(context), Is.True);
         Assert.That(Guard.AgainstNull(context.State.TransportMessage).RecipientInboxWorkTransportUri, Is.EqualTo(new NullTransport(hopperOptions, new(expectedRecipient)).Uri.ToString()));
+    }
+
+    [TestCase("priority", false)]
+    [TestCase("missing", true)]
+    public async Task Should_log_a_warning_only_when_the_additional_inbox_to_send_to_self_is_not_found_async(string inboxName, bool expectWarning)
+    {
+        var hopperOptions = new HopperOptions();
+        var busConfiguration = new Mock<IBusConfiguration>();
+        var logger = new Mock<ILogger<AssembleMessageMiddleware>>();
+
+        logger.Setup(m => m.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
+
+        busConfiguration.Setup(m => m.Inbox).Returns(new InboxConfiguration { WorkTransport = new NullTransport(hopperOptions, new("null-transport://./primary-work")) });
+        busConfiguration.Setup(m => m.AdditionalInboxes).Returns(new Dictionary<string, IInboxConfiguration>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["priority"] = new InboxConfiguration { WorkTransport = new NullTransport(hopperOptions, new("null-transport://./priority-work")) }
+        });
+
+        var middleware = new AssembleMessageMiddleware(Options.Create(hopperOptions), busConfiguration.Object, new DefaultIdentityProvider(Options.Create(hopperOptions)), logger.Object);
+
+        var context = MiddlewareFixture.CreateContext(new TransportMessageState(new SimpleCommand(), builder => builder.ToSelf(inboxName), null));
+
+        Assert.That(await middleware.ExecuteAsync(context), Is.True);
+
+        logger.Verify(m => m.Log(
+                LogLevel.Warning,
+                It.Is<EventId>(eventId => eventId.Id == 1005),
+                It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains($"'{inboxName}'") && state.ToString()!.Contains(typeof(SimpleCommand).FullName!)),
+                null,
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            expectWarning ? Times.Once() : Times.Never());
     }
 }
