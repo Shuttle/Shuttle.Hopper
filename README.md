@@ -64,7 +64,7 @@ Shuttle.Hopper supports two types of message handlers:
 
 ### `IContextMessageHandler<T>`
 
-This handler receives an `IHandlerContext<T>` providing access to message metadata and the ability to send or publish messages within the handler context.
+This handler receives an `IHandlerContext<T>` providing access to the message, the middleware context of the inbox invocation that is handling the message (`MiddlewareContext`), and the ability to send or publish messages within the handler context.
 
 ```csharp
 public class MyContextHandler : IContextMessageHandler<MyMessage>
@@ -73,6 +73,9 @@ public class MyContextHandler : IContextMessageHandler<MyMessage>
     {
         // Handle the message
         var message = context.Message;
+
+        // Access the transport message that is being handled
+        var transportMessage = context.MiddlewareContext.State.TransportMessage;
         
         // Use the context to send another message
         await context.SendAsync(new AnotherMessage());
