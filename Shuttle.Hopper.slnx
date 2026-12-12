@@ -15,6 +15,7 @@
     <Project Path="Shuttle.Hopper.Testing/Shuttle.Hopper.Testing.csproj" />
   </Folder>
   <Folder Name="/OpenTelemetry/">
+    <Project Path="Shuttle.Hopper.OpenTelemetry.Tests/Shuttle.Hopper.OpenTelemetry.Tests.csproj" />
     <Project Path="Shuttle.Hopper.OpenTelemetry/Shuttle.Hopper.OpenTelemetry.csproj" />
   </Folder>
   <Folder Name="/Transports/" />
