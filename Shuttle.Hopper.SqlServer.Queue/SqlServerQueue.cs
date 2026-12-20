@@ -148,7 +148,7 @@ END
 
             var count = await _dbContext.Database
                 .SqlQueryRaw<int>(sql)
-                .FirstOrDefaultAsync(cancellationToken);
+                .SingleOrDefaultAsync(cancellationToken);
 
             result = count > 0;
         }
@@ -360,7 +360,7 @@ WHERE
 ";
 
                 var message = await _dbContext.Database
-                    .SqlQueryRaw<Message>(selectSql, new SqlParameter("@UnacknowledgedId", acknowledgementToken)).FirstOrDefaultAsync(cancellationToken);
+                    .SqlQueryRaw<Message>(selectSql, new SqlParameter("@UnacknowledgedId", acknowledgementToken)).SingleOrDefaultAsync(cancellationToken);
 
                 if (message == null)
                 {

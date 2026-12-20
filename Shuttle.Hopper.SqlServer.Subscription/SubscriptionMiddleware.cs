@@ -98,7 +98,7 @@ VALUES
         {
             var isSubscribed = await dbContext.Database
                 .SqlQueryRaw<int>(countSql, new SqlParameter("@MessageType", messageType), new SqlParameter("@InboxWorkQueueUri", inboxWorkQueueUri))
-                .FirstOrDefaultAsync(cancellationToken) > 0;
+                .SingleOrDefaultAsync(cancellationToken) > 0;
 
             if (isSubscribed)
             {
