@@ -11,6 +11,7 @@ All of the following packages are developed in the [Shuttle.Hopper](https://gith
 | `Shuttle.Hopper` | The core message bus. |
 | `Shuttle.Hopper.Testing` | Fixture base classes used to test transport and subscription implementations. |
 | `Shuttle.Hopper.OpenTelemetry` | OpenTelemetry instrumentation. |
+| `Shuttle.Hopper.Plugins` | Loads transports at runtime from plugin folders. |
 | `Shuttle.Hopper.AmazonSqs` | Amazon SQS transport. |
 | `Shuttle.Hopper.AzureEventHubs` | Azure Event Hubs transport. |
 | `Shuttle.Hopper.AzureStorageQueues` | Azure Storage Queues transport. |
@@ -139,6 +140,8 @@ services.AddHopper(options => { ... })
 ## Transports
 
 Shuttle.Hopper abstracts over physical transport implementations via the `ITransport` and `ITransportFactory` interfaces. To perform actual message passing, you'll need to install an implementation package suited for your infrastructure (e.g., `Shuttle.Hopper.RabbitMQ`, `Shuttle.Hopper.AzureStorageQueues` or `Shuttle.Hopper.Kafka`; see [Packages](#packages)) and ensure its transport factory is registered. Depending on the transport, you may also define `UriMappingOptions` to map your application's abstract logical URIs to physical queue locations.
+
+When the transport is not known beforehand, `Shuttle.Hopper.Plugins` may be used to load it at runtime (see the [Shuttle.Hopper.Plugins README](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md)).
 
 ### Implementing a transport
 

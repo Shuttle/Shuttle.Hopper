@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
+    <PackageReference Include="NUnit" Version="5.0.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Shuttle.Hopper.Plugins\Shuttle.Hopper.Plugins.csproj" />
+    <!-- Only ensures that the plugin is built first; the tests may not reference the transport. -->
+    <ProjectReference Include="..\Shuttle.Hopper.RabbitMQ\Shuttle.Hopper.RabbitMQ.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="PublishTransportPlugins" AfterTargets="Build">
+    <MSBuild Projects="..\Shuttle.Hopper.RabbitMQ\Shuttle.Hopper.RabbitMQ.csproj" Targets="Publish" Properties="NoBuild=true;Configuration=$(Configuration);PublishDir=$(MSBuildProjectDirectory)\$(OutputPath)published\rabbitmq\" />
+  </Target>
+
+</Project>

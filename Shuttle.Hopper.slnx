@@ -18,6 +18,10 @@
     <Project Path="Shuttle.Hopper.OpenTelemetry.Tests/Shuttle.Hopper.OpenTelemetry.Tests.csproj" />
     <Project Path="Shuttle.Hopper.OpenTelemetry/Shuttle.Hopper.OpenTelemetry.csproj" />
   </Folder>
+  <Folder Name="/Plugins/">
+    <Project Path="Shuttle.Hopper.Plugins.Tests/Shuttle.Hopper.Plugins.Tests.csproj" />
+    <Project Path="Shuttle.Hopper.Plugins/Shuttle.Hopper.Plugins.csproj" />
+  </Folder>
   <Folder Name="/Transports/" />
   <Folder Name="/Transports/AmazonSqs/">
     <Project Path="Shuttle.Hopper.AmazonSqs.Tests/Shuttle.Hopper.AmazonSqs.Tests.csproj" />

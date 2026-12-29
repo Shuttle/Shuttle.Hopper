@@ -1,0 +1,124 @@
+# Shuttle.Hopper.Plugins
+
+Loads `Shuttle.Hopper` transports at runtime, which means that an application does not need to reference the transport packages that it may be configured to use.
+
+## Installation
+
+```bash
+dotnet add package Shuttle.Hopper.Plugins
+```
+
+## Registration
+
+```c#
+services
+    .AddHopper(options =>
+    {
+        configuration.GetSection(HopperOptions.SectionName).Bind(options);
+    })
+    .UseTransportPlugins(configuration, options =>
+    {
+        options.PluginFolder = "transports";
+        options.SettingsFolder = "/etc/my-application/transports";
+    });
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `PluginFolder` | `"transports"` | The folder that contains a sub-folder for the binaries of each plugin. |
+| `SettingsFolder` | | The folder that contains a sub-folder for the `settings.json` file of each plugin. When empty, the `PluginFolder` is used. |
+
+Relative paths are relative to the application's base directory.
+
+## Folders
+
+```text
+{PluginFolder}/rabbitmq/Shuttle.Hopper.RabbitMQ.dll (and all its dependencies)
+{SettingsFolder}/rabbitmq/settings.json
+```
+
+The name of the plugin is the name of the folder, which has to be the same in both locations. A plugin is only loaded when it has a `settings.json` file, so binaries may be deployed for transports that are not used.
+
+A NuGet package does not contain its dependencies, so a plugin folder has to contain the *published* output of the transport:
+
+```bash
+dotnet publish Shuttle.Hopper.RabbitMQ/Shuttle.Hopper.RabbitMQ.csproj -c Release -o {PluginFolder}/rabbitmq
+```
+
+Plugins run with the same permissions as the application, so the plugin folder should not be writable by untrusted users.
+
+## Settings
+
+```json
+{
+  "Assembly": "Shuttle.Hopper.RabbitMQ",
+  "Options": {
+    "local": {
+      "Host": "127.0.0.1",
+      "Username": "shuttle",
+      "Password": "shuttle!"
+    }
+  }
+}
+```
+
+`Assembly` is the name of the assembly, without a path or extension. Each child of `Options` is a configuration name, which is the host in the transport URI, e.g. `rabbitmq://local/queue-name`. The available options are those of the relevant transport.
+
+Any value in `Options` may be overridden, or added, by the `Shuttle:Hopper:Transports:{plugin-name}` section of the `IConfiguration` instance passed to `UseTransportPlugins`. For example, when that configuration includes environment variables, a password may be provided as follows:
+
+```text
+Shuttle__Hopper__Transports__rabbitmq__Options__local__Password
+```
+
+The transport URIs themselves (inbox, outbox and message routes) remain part of the `HopperOptions`.
+
+## Loaded plugins
+
+A `TransportPluginRegistration` singleton, containing the `Name`, `Scheme`, `ConfigurationNames` and `AssemblyPath`, is registered for each plugin that has been loaded.
+
+A `TransportPluginException` is thrown by `UseTransportPlugins` when no plugin is active, or when a plugin cannot be loaded. Plugins are not reloaded; changes require a restart.
+
+## Supported transports
+
+| Transport | Assembly |
+| --- | --- |
+| RabbitMQ | `Shuttle.Hopper.RabbitMQ` |
+
+## Creating a plugin
+
+Implement `ITransportPlugin` (in `Shuttle.Hopper`) and identify the implementation using the `TransportPlugin` assembly attribute:
+
+```c#
+[assembly: TransportPlugin(typeof(MyTransportPlugin))]
+
+public class MyTransportPlugin : ITransportPlugin
+{
+    public string Scheme => "my-transport";
+
+    public void Configure(HopperBuilder hopperBuilder, IConfiguration options)
+    {
+        hopperBuilder.UseMyTransport(builder =>
+        {
+            foreach (var section in options.GetChildren())
+            {
+                builder.Configure(section.Key, transportOptions => section.Bind(transportOptions));
+            }
+        });
+    }
+}
+```
+
+## Versions and isolation
+
+Each plugin is loaded into its own `AssemblyLoadContext`, so its dependencies do not conflict with those of the application or other plugins. The exceptions are:
+
+- `Shuttle.*` and `Microsoft.Extensions.*` assemblies are those of the application, when it has them, as these types are shared. Loading fails when the application's major version is older than that required by the plugin.
+- `System.*` assemblies are those of the application when they are at least the version required by the plugin.
+
+A plugin has to be built against the same major version of `Shuttle.Hopper` as that used by the application. The minor version may be newer, so an application does not need to be updated in order to use a newer transport. A transport that does rely on functionality added in a specific version should declare it, so that an older application rejects it:
+
+```c#
+[assembly: TransportPlugin(typeof(MyTransportPlugin), MinimumHopperVersion = "23.3.0")]
+```
+
+Applications that are trimmed, or published using native AOT, are not supported.
