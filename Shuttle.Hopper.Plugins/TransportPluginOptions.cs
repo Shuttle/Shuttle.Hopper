@@ -16,8 +16,8 @@ public class TransportPluginOptions
     public string PluginFolder { get; set; } = DefaultFolder;
 
     /// <summary>
-    ///     The folder that contains a sub-folder with the `settings.json` of each active plugin. The
-    ///     <see cref="PluginFolder" /> is used when this is empty. A relative path is relative to the application's base
+    ///     The folder that contains the `Shuttle.Hopper.{plugin-name}.settings.json` file of each active plugin. The
+    ///     application's base directory is used when this is empty. A relative path is relative to the application's base
     ///     directory.
     /// </summary>
     public string SettingsFolder { get; set; } = string.Empty;

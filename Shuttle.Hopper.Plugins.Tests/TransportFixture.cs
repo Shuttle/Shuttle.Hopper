@@ -43,9 +43,9 @@ public class TransportFixture
             File.Copy(Path.Combine(target, $"{assemblyName}.dll"), Path.Combine(target, "Wrapper.dll"));
         }
 
-        var settingsFolder = Directory.CreateDirectory(Path.Combine(_root, "settings", transport)).FullName;
+        var settingsFolder = Directory.CreateDirectory(Path.Combine(_root, "settings")).FullName;
 
-        File.WriteAllText(Path.Combine(settingsFolder, "settings.json"), $$"""{ "Assembly": "{{assemblyName}}" }""");
+        File.WriteAllText(Path.Combine(settingsFolder, $"Shuttle.Hopper.{transport}.settings.json"), $$"""{ "Assembly": "{{assemblyName}}" }""");
 
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(settings.ToDictionary(item => $"Shuttle:Hopper:Transports:{transport}:Options:test:{item.Key}", item => item.Value))

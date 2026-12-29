@@ -118,7 +118,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AssemblyNameException" xml:space="preserve">
-    <value>The transport plugin settings file '{0}' requires an 'Assembly' value that is an assembly name without a path or extension.</value>
+    <value>The transport plugin settings file '{0}' has an 'Assembly' value that is not an assembly name without a path or extension.</value>
     <comment>0 = settings path</comment>
   </data>
   <data name="AssemblyNotFoundException" xml:space="preserve">
@@ -146,7 +146,7 @@
     <comment>0 = plugin name, 1 = minimum version, 2 = host version</comment>
   </data>
   <data name="NoTransportPluginsException" xml:space="preserve">
-    <value>No transport plugins have been configured. At least one '{0}/{{plugin-name}}/settings.json' file is required.</value>
+    <value>No transport plugins have been configured. At least one 'Shuttle.Hopper.{{plugin-name}}.settings.json' file is required in folder '{0}'.</value>
     <comment>0 = settings folder</comment>
   </data>
   <data name="OptionsMissingException" xml:space="preserve">

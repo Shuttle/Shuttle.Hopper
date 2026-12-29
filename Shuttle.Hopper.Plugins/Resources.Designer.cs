@@ -61,7 +61,7 @@ namespace Shuttle.Hopper.Plugins {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The transport plugin settings file &apos;{0}&apos; requires an &apos;Assembly&apos; value that is an assembly name without a path or extension..
+        ///   Looks up a localized string similar to The transport plugin settings file &apos;{0}&apos; has an &apos;Assembly&apos; value that is not an assembly name without a path or extension..
         /// </summary>
         public static string AssemblyNameException {
             get {
@@ -124,7 +124,7 @@ namespace Shuttle.Hopper.Plugins {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to No transport plugins have been configured. At least one &apos;{0}/{{plugin-name}}/settings.json&apos; file is required..
+        ///   Looks up a localized string similar to No transport plugins have been configured. At least one &apos;Shuttle.Hopper.{{plugin-name}}.settings.json&apos; file is required in folder &apos;{0}&apos;..
         /// </summary>
         public static string NoTransportPluginsException {
             get {

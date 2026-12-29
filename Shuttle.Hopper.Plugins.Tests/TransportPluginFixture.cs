@@ -57,11 +57,9 @@ public class TransportPluginFixture
         }
     }
 
-    private void AddSettings(string name = "rabbitmq", string assembly = RabbitMQAssembly, object? options = null)
+    private void AddSettings(string name = "rabbitmq", string? assembly = RabbitMQAssembly, object? options = null)
     {
-        Directory.CreateDirectory(Path.Combine(SettingsFolder, name));
-
-        File.WriteAllText(Path.Combine(SettingsFolder, name, "settings.json"), JsonSerializer.Serialize(new
+        File.WriteAllText(Path.Combine(SettingsFolder, $"Shuttle.Hopper.{name}.settings.json"), JsonSerializer.Serialize(new
         {
             Assembly = assembly,
             Options = options ?? new Dictionary<string, object> { ["local"] = new { Host = "file-host", Username = "file-user" } }
@@ -161,6 +159,36 @@ public class TransportPluginFixture
     }
 
     [Test]
+    public void Should_use_the_assembly_in_the_settings_file_name_by_default()
+    {
+        AddRabbitMQ("RabbitMQ");
+        AddSettings("RabbitMQ", assembly: null);
+
+        using var serviceProvider = Build();
+
+        var registration = serviceProvider.GetRequiredService<TransportPluginRegistration>();
+
+        Assert.That(registration.Name, Is.EqualTo("RabbitMQ"));
+        Assert.That(Path.GetFileName(registration.AssemblyPath), Is.EqualTo($"{RabbitMQAssembly}.dll"));
+    }
+
+    [Test]
+    public void Should_ignore_other_files_in_the_settings_folder()
+    {
+        AddRabbitMQ();
+        AddSettings();
+
+        foreach (var name in new[] { "appsettings.json", "logging.settings.json", "RabbitMQ.settings.json", "Shuttle.Hopper.Kafka.settings.inactive.json" })
+        {
+            File.WriteAllText(Path.Combine(SettingsFolder, name), "{}");
+        }
+
+        using var serviceProvider = Build();
+
+        Assert.That(serviceProvider.GetServices<TransportPluginRegistration>().Single().Name, Is.EqualTo("rabbitmq"));
+    }
+
+    [Test]
     public void Should_override_settings_with_the_host_configuration()
     {
         AddRabbitMQ();
@@ -255,14 +283,13 @@ public class TransportPluginFixture
         AssertFails("could not be found");
     }
 
-    [TestCase("")]
-    [TestCase("../rabbitmq/Shuttle.Hopper.RabbitMQ")]
-    public void Should_fail_when_the_assembly_is_not_a_name(string assembly)
+    [Test]
+    public void Should_fail_when_the_assembly_is_not_a_name()
     {
         AddRabbitMQ();
-        AddSettings(assembly: assembly);
+        AddSettings(assembly: "../rabbitmq/Shuttle.Hopper.RabbitMQ");
 
-        AssertFails("requires an 'Assembly' value");
+        AssertFails("has an 'Assembly' value that is not an assembly name");
     }
 
     [Test]

@@ -7,12 +7,13 @@ namespace Shuttle.Hopper.Plugins;
 
 public static class HopperBuilderExtensions
 {
-    private const string SettingsFileName = "settings.json";
+    private const string AssemblyPrefix = "Shuttle.Hopper.";
+    private const string SettingsSuffix = ".settings.json";
 
     extension(HopperBuilder hopperBuilder)
     {
         /// <summary>
-        ///     Loads, and registers, each transport plugin that has a `settings.json` file. Values in the
+        ///     Loads, and registers, each transport plugin that has a `Shuttle.Hopper.{plugin-name}.settings.json` file. Values in the
         ///     `Shuttle:Hopper:Transports:{plugin-name}` section of the given configuration override those in the file.
         /// </summary>
         public HopperBuilder UseTransportPlugins(IConfiguration configuration, Action<TransportPluginOptions>? configureOptions = null)
@@ -25,13 +26,11 @@ public static class HopperBuilderExtensions
             configureOptions?.Invoke(options);
 
             var pluginFolder = GetFullPath(Guard.AgainstEmpty(options.PluginFolder));
-            var settingsFolder = string.IsNullOrWhiteSpace(options.SettingsFolder) ? pluginFolder : GetFullPath(options.SettingsFolder);
+            var settingsFolder = string.IsNullOrWhiteSpace(options.SettingsFolder) ? AppContext.BaseDirectory : GetFullPath(options.SettingsFolder);
 
             var settingsPaths = Directory.Exists(settingsFolder)
-                ? Directory.GetDirectories(settingsFolder)
-                    .Order(StringComparer.Ordinal)
-                    .Select(folder => Path.Combine(folder, SettingsFileName))
-                    .Where(File.Exists)
+                ? Directory.GetFiles(settingsFolder, $"{AssemblyPrefix}*{SettingsSuffix}")
+                    .OrderBy(GetPluginName, StringComparer.Ordinal)
                     .ToList()
                 : [];
 
@@ -50,11 +49,16 @@ public static class HopperBuilderExtensions
 
         private void AddTransportPlugin(IConfiguration configuration, string pluginFolder, string settingsPath)
         {
-            var name = Path.GetFileName(Path.GetDirectoryName(settingsPath))!;
+            var name = GetPluginName(settingsPath);
             var settings = new ConfigurationBuilder().AddJsonFile(settingsPath).Build();
             var assemblyName = settings["Assembly"];
 
-            if (string.IsNullOrWhiteSpace(assemblyName) || assemblyName.IndexOfAny(['/', '\\', ':']) >= 0)
+            if (string.IsNullOrWhiteSpace(assemblyName))
+            {
+                assemblyName = $"{AssemblyPrefix}{name}";
+            }
+
+            if (assemblyName.IndexOfAny(['/', '\\', ':']) >= 0)
             {
                 throw new TransportPluginException(string.Format(Resources.AssemblyNameException, settingsPath));
             }
@@ -103,6 +107,11 @@ public static class HopperBuilderExtensions
 
             hopperBuilder.Services.AddSingleton(new TransportPluginRegistration(name, plugin.Scheme, configurationNames.AsReadOnly(), assemblyPath));
         }
+    }
+
+    private static string GetPluginName(string settingsPath)
+    {
+        return Path.GetFileName(settingsPath)[AssemblyPrefix.Length..^SettingsSuffix.Length];
     }
 
     private static ITransportPlugin CreatePlugin(string name, string assemblyPath)

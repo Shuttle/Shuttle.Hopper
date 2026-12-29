@@ -5,7 +5,7 @@
 .DESCRIPTION
     Each package is placed in a sub-folder of the output folder, which can be used as the `PluginFolder` of
     Shuttle.Hopper.Plugins. The sub-folder has the name of the package without the `Shuttle.Hopper.` prefix, and is
-    replaced when it already exists; any `settings*.json` files in it are kept.
+    replaced when it already exists.
 
     The script is intended for use when an application is packaged or deployed, e.g. in a CI/CD pipeline. It requires the
     .NET SDK and access to the NuGet sources; the application itself requires neither.
@@ -76,7 +76,7 @@ try {
 
         if ((Test-Path -LiteralPath $pluginPath) -and
             -not (Test-Path -LiteralPath (Join-Path $pluginPath "$name.dll")) -and
-            @(Get-ChildItem -LiteralPath $pluginPath -Force | Where-Object { $_.Name -notlike 'settings*.json' }).Count -gt 0) {
+            @(Get-ChildItem -LiteralPath $pluginPath -Force).Count -gt 0) {
             throw "The folder '$pluginPath' exists but does not contain '$name.dll', so it will not be replaced."
         }
 
@@ -120,9 +120,7 @@ try {
 
         New-Item -ItemType Directory -Force -Path $pluginPath | Out-Null
 
-        Get-ChildItem -LiteralPath $pluginPath -Force |
-            Where-Object { $_.Name -notlike 'settings*.json' } |
-            Remove-Item -Recurse -Force
+        Get-ChildItem -LiteralPath $pluginPath -Force | Remove-Item -Recurse -Force
 
         Get-ChildItem -LiteralPath $publishPath -Force | Copy-Item -Destination $pluginPath -Recurse -Force
 

@@ -19,14 +19,14 @@ services
     .UseTransportPlugins(configuration, options =>
     {
         options.PluginFolder = "transports";
-        options.SettingsFolder = "/etc/my-application/transports";
+        options.SettingsFolder = "/etc/my-application";
     });
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `PluginFolder` | `"transports"` | The folder that contains a sub-folder for the binaries of each plugin. |
-| `SettingsFolder` | | The folder that contains a sub-folder for the `settings.json` file of each plugin. When empty, the `PluginFolder` is used. |
+| `SettingsFolder` | | The folder that contains the settings file of each plugin, which may be the folder that contains `appsettings.json`. When empty, the application's base directory is used. |
 
 Relative paths are relative to the application's base directory.
 
@@ -34,10 +34,10 @@ Relative paths are relative to the application's base directory.
 
 ```text
 {PluginFolder}/RabbitMQ/Shuttle.Hopper.RabbitMQ.dll (and all its dependencies)
-{SettingsFolder}/RabbitMQ/settings.json
+{SettingsFolder}/Shuttle.Hopper.RabbitMQ.settings.json
 ```
 
-The name of the plugin is the name of the folder, which has to be the same in both locations. A plugin is only loaded when it has a `settings.json` file, so binaries may be deployed for transports that are not used.
+The settings file is named `Shuttle.Hopper.{plugin-name}.settings.json`, where the name of the plugin is that of its folder in the `PluginFolder`; these are case-sensitive on Linux. A plugin is only loaded when it has a settings file, so binaries may be deployed for transports that are not used.
 
 A NuGet package does not contain its dependencies, so these have to be gathered into the plugin folder when the application is packaged or deployed. Nothing is downloaded when the application runs. The [`get-transport.ps1`](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/get-transport.ps1) script does this for one or more packages, and may be used in a CI/CD pipeline:
 
@@ -54,7 +54,7 @@ A NuGet package does not contain its dependencies, so these have to be gathered 
 | `Source` | | Additional NuGet sources. |
 | `Framework` | `net10.0` | The target framework of the application. |
 
-An existing plugin folder is replaced, except for its `settings*.json` files. The script requires PowerShell, the .NET SDK and access to the NuGet sources, whereas the application does not.
+An existing plugin folder is replaced. The script requires PowerShell, the .NET SDK and access to the NuGet sources, whereas the application does not.
 
 The folder can then be included in a container image that is based on that of the application:
 
@@ -68,9 +68,10 @@ Plugins run with the same permissions as the application, so the plugin folder s
 
 ## Settings
 
+For example, `Shuttle.Hopper.RabbitMQ.settings.json`:
+
 ```json
 {
-  "Assembly": "Shuttle.Hopper.RabbitMQ",
   "Options": {
     "local": {
       "Host": "127.0.0.1",
@@ -81,12 +82,14 @@ Plugins run with the same permissions as the application, so the plugin folder s
 }
 ```
 
-`Assembly` is the name of the assembly, without a path or extension. Each child of `Options` is a configuration name, which is the host in the transport URI, e.g. `rabbitmq://local/queue-name`. The available options are those of the relevant transport.
+Each child of `Options` is a configuration name, which is the host in the transport URI, e.g. `rabbitmq://local/queue-name`. The available options are those of the relevant transport.
+
+The assembly that is loaded is `Shuttle.Hopper.{plugin-name}`. When the assembly of a transport has another name, that name is specified, without a path or extension, in an `Assembly` value next to `Options`.
 
 Any value in `Options` may be overridden, or added, by the `Shuttle:Hopper:Transports:{plugin-name}` section of the `IConfiguration` instance passed to `UseTransportPlugins`. For example, when that configuration includes environment variables, a password may be provided as follows:
 
 ```text
-Shuttle__Hopper__Transports__rabbitmq__Options__local__Password
+Shuttle__Hopper__Transports__RabbitMQ__Options__local__Password
 ```
 
 The transport URIs themselves (inbox, outbox and message routes) remain part of the `HopperOptions`.
