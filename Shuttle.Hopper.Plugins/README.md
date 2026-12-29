@@ -33,32 +33,35 @@ Relative paths are relative to the application's base directory.
 ## Folders
 
 ```text
-{PluginFolder}/rabbitmq/Shuttle.Hopper.RabbitMQ.dll (and all its dependencies)
-{SettingsFolder}/rabbitmq/settings.json
+{PluginFolder}/RabbitMQ/Shuttle.Hopper.RabbitMQ.dll (and all its dependencies)
+{SettingsFolder}/RabbitMQ/settings.json
 ```
 
 The name of the plugin is the name of the folder, which has to be the same in both locations. A plugin is only loaded when it has a `settings.json` file, so binaries may be deployed for transports that are not used.
 
-A NuGet package does not contain its dependencies, so a plugin folder has to contain the *published* output of the transport:
+A NuGet package does not contain its dependencies, so these have to be gathered into the plugin folder when the application is packaged or deployed. Nothing is downloaded when the application runs. The [`get-transport.ps1`](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/get-transport.ps1) script does this for one or more packages, and may be used in a CI/CD pipeline:
 
-```bash
-dotnet publish Shuttle.Hopper.RabbitMQ/Shuttle.Hopper.RabbitMQ.csproj -c Release -o {PluginFolder}/rabbitmq
+```powershell
+./get-transport.ps1 -Package Shuttle.Hopper.RabbitMQ,Shuttle.Hopper.Kafka -Version {version} -OutputFolder ./transports
 ```
 
-The source code is not required: a project without any code that references the transport package may be published instead.
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `Package` | | One or more package names. The plugin folder has the name of the package without the `Shuttle.Hopper.` prefix. |
+| `Version` | | The version of the packages. |
+| `OutputFolder` | `transports` | The folder that contains the plugin folders. |
+| `Runtime` | | Only includes the files for a runtime identifier, such as `linux-x64`, which reduces the size of transports with native libraries. |
+| `Source` | | Additional NuGet sources. |
+| `Framework` | `net10.0` | The target framework of the application. |
 
-```xml
-<Project Sdk="Microsoft.NET.Sdk">
+An existing plugin folder is replaced, except for its `settings*.json` files. The script requires PowerShell, the .NET SDK and access to the NuGet sources, whereas the application does not.
 
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-  </PropertyGroup>
+The folder can then be included in a container image that is based on that of the application:
 
-  <ItemGroup>
-    <PackageReference Include="Shuttle.Hopper.RabbitMQ" Version="{version}" />
-  </ItemGroup>
+```dockerfile
+FROM my-application:1.0.0
 
-</Project>
+COPY ./transports/ /app/transports/
 ```
 
 Plugins run with the same permissions as the application, so the plugin folder should not be writable by untrusted users.
