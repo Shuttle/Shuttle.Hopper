@@ -133,12 +133,7 @@ public class HopperBuilder(IServiceCollection services)
             var genericType = ContextMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
             var serviceDescriptor = new ServiceDescriptor(genericType, messageHandler);
 
-            if (Services.Contains(serviceDescriptor))
-            {
-                throw new InvalidOperationException(string.Format(Resources.MessageHandlerAlreadyRegisteredException, type.FullName));
-            }
-
-            Services.Add(serviceDescriptor);
+            AddMessageHandler(serviceDescriptor, type);
         }
 
         foreach (var @interface in type.GetClosedInterfaces(DirectMessageHandlerType))
@@ -146,12 +141,7 @@ public class HopperBuilder(IServiceCollection services)
             var genericType = DirectMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
             var serviceDescriptor = new ServiceDescriptor(genericType, messageHandler);
 
-            if (Services.Contains(serviceDescriptor))
-            {
-                throw new InvalidOperationException(string.Format(Resources.MessageHandlerAlreadyRegisteredException, type.FullName));
-            }
-
-            Services.Add(serviceDescriptor);
+            AddMessageHandler(serviceDescriptor, type);
         }
 
         return this;
@@ -171,12 +161,7 @@ public class HopperBuilder(IServiceCollection services)
             var genericType = ContextMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
             var serviceDescriptor = new ServiceDescriptor(genericType, type, serviceLifetime);
 
-            if (Services.Contains(serviceDescriptor))
-            {
-                throw new InvalidOperationException(string.Format(Resources.MessageHandlerAlreadyRegisteredException, type.FullName));
-            }
-
-            Services.Add(serviceDescriptor);
+            AddMessageHandler(serviceDescriptor, type);
         }
 
         foreach (var @interface in type.GetClosedInterfaces(DirectMessageHandlerType))
@@ -184,15 +169,22 @@ public class HopperBuilder(IServiceCollection services)
             var genericType = DirectMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
             var serviceDescriptor = new ServiceDescriptor(genericType, type, serviceLifetime);
 
-            if (Services.Contains(serviceDescriptor))
-            {
-                throw new InvalidOperationException(string.Format(Resources.MessageHandlerAlreadyRegisteredException, type.FullName));
-            }
-
-            Services.Add(serviceDescriptor);
+            AddMessageHandler(serviceDescriptor, type);
         }
 
         return this;
+    }
+
+    private void AddMessageHandler(ServiceDescriptor serviceDescriptor, Type type)
+    {
+        if (Services.Any(item => !item.IsKeyedService &&
+                                 item.ServiceType == serviceDescriptor.ServiceType &&
+                                 (item.ImplementationType ?? item.ImplementationInstance?.GetType()) == type))
+        {
+            throw new InvalidOperationException(string.Format(Resources.MessageHandlerAlreadyRegisteredException, type.FullName));
+        }
+
+        Services.Add(serviceDescriptor);
     }
 
     public HopperBuilder AddMessageHandlersFrom(Assembly assembly, Func<Type, ServiceLifetime>? getServiceLifetime = null)
@@ -210,11 +202,7 @@ public class HopperBuilder(IServiceCollection services)
             var genericType = ContextMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
             var serviceDescriptor = new ServiceDescriptor(genericType, type, getServiceLifetime(genericType));
 
-            if (Services.Contains(serviceDescriptor))
-            {
-                throw new InvalidOperationException(string.Format(Resources.MessageHandlerAlreadyRegisteredException, type.FullName));
-            }
-
+            // A handler that has already been registered explicitly takes precedence.
             Services.TryAdd(serviceDescriptor);
         }
 
@@ -224,11 +212,7 @@ public class HopperBuilder(IServiceCollection services)
             var genericType = DirectMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
             var serviceDescriptor = new ServiceDescriptor(genericType, type, getServiceLifetime(genericType));
 
-            if (Services.Contains(serviceDescriptor))
-            {
-                throw new InvalidOperationException(string.Format(Resources.MessageHandlerAlreadyRegisteredException, type.FullName));
-            }
-
+            // A handler that has already been registered explicitly takes precedence.
             Services.TryAdd(serviceDescriptor);
         }
 

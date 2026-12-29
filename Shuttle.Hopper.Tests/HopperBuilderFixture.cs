@@ -120,4 +120,34 @@ public class HopperBuilderFixture
 
         Assert.That(serviceProvider.GetService<IContextMessageHandler<InstanceMessage>>(), Is.SameAs(handler));
     }
+
+    [Test]
+    public void Should_throw_when_registering_the_same_message_handler_twice()
+    {
+        var typeBuilder = new ServiceCollection().AddHopper().AddMessageHandler<DerivedInterfaceMessageHandler>();
+
+        Assert.Throws<InvalidOperationException>(() => typeBuilder.AddMessageHandler<DerivedInterfaceMessageHandler>());
+        Assert.Throws<InvalidOperationException>(() => typeBuilder.AddMessageHandler(new DerivedInterfaceMessageHandler()));
+
+        var instanceBuilder = new ServiceCollection().AddHopper().AddMessageHandler(new InstanceContextMessageHandler("one"));
+
+        Assert.Throws<InvalidOperationException>(() => instanceBuilder.AddMessageHandler(new InstanceContextMessageHandler("two")));
+        Assert.Throws<InvalidOperationException>(() => instanceBuilder.AddMessageHandler<InstanceContextMessageHandler>());
+    }
+
+    [Test]
+    public void Should_ignore_registered_message_handlers_when_adding_from_an_assembly()
+    {
+        var services = new ServiceCollection();
+        var assembly = typeof(DerivedInterfaceMessageHandler).Assembly;
+
+        services.AddHopper()
+            .AddMessageHandler<DerivedInterfaceMessageHandler>(ServiceLifetime.Singleton)
+            .AddMessageHandlersFrom(assembly)
+            .AddMessageHandlersFrom(assembly);
+
+        var serviceDescriptor = services.Single(item => item.ServiceType == typeof(IMessageHandler<DerivedInterfaceMessage>));
+
+        Assert.That(serviceDescriptor.Lifetime, Is.EqualTo(ServiceLifetime.Singleton));
+    }
 }
