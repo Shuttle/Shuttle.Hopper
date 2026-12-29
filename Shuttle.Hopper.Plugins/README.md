@@ -118,7 +118,11 @@ Each plugin is loaded into its own `AssemblyLoadContext`, so its dependencies do
 A plugin has to be built against the same major version of `Shuttle.Hopper` as that used by the application. The minor version may be newer, so an application does not need to be updated in order to use a newer transport. A transport that does rely on functionality added in a specific version should declare it, so that an older application rejects it:
 
 ```c#
-[assembly: TransportPlugin(typeof(MyTransportPlugin), MinimumHopperVersion = "23.3.0")]
+[assembly: TransportPlugin(typeof(MyTransportPlugin), MinimumHopperVersion = "24.1.0")]
 ```
 
 Applications that are trimmed, or published using native AOT, are not supported.
+
+## Sample
+
+The [PlugIns sample](https://github.com/Shuttle/Shuttle.Hopper.Samples/tree/master/PlugIns) sends and receives messages using the RabbitMQ transport loaded as a plugin.

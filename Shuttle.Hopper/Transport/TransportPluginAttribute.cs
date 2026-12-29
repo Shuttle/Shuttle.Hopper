@@ -9,7 +9,7 @@ namespace Shuttle.Hopper;
 public class TransportPluginAttribute(Type type) : Attribute
 {
     /// <summary>
-    ///     The lowest version of `Shuttle.Hopper` that the plugin can run on, e.g. "23.3.0". When not set, any version with
+    ///     The lowest version of `Shuttle.Hopper` that the plugin can run on, e.g. "24.1.0". When not set, any version with
     ///     the same major version is accepted.
     /// </summary>
     public string? MinimumHopperVersion { get; set; }
