@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Options;
 using Shuttle.Contract;
-using Shuttle.Reflection;
 
 namespace Shuttle.Hopper;
 
@@ -55,7 +54,14 @@ public class TransportService(IOptions<HopperOptions> hopperOptions, ITransportF
             {
                 await _hopperOptions.TransportDisposing.InvokeAsync(new(transport)).ConfigureAwait(false);
 
-                await transport.TryDisposeAsync();
+                if (transport is IAsyncDisposable asyncDisposable)
+                {
+                    await asyncDisposable.DisposeAsync().ConfigureAwait(false);
+                }
+                else
+                {
+                    (transport as IDisposable)?.Dispose();
+                }
 
                 await _hopperOptions.TransportDisposed.InvokeAsync(new(transport)).ConfigureAwait(false);
             }

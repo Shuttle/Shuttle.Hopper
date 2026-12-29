@@ -2,7 +2,6 @@
 using NUnit.Framework;
 using Shuttle.Contract;
 using Shuttle.Middleware;
-using Shuttle.Reflection;
 
 namespace Shuttle.Hopper.Testing;
 
@@ -75,7 +74,7 @@ public class BasicTransportFixture : IntegrationFixture
         finally
         {
             await workTransport.TryDisposeAsync().ConfigureAwait(false);
-            await transportService.TryDisposeAsync().ConfigureAwait(false);
+            await transportService.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -113,7 +112,7 @@ public class BasicTransportFixture : IntegrationFixture
         finally
         {
             await workTransport.TryDisposeAsync().ConfigureAwait(false);
-            await transportService.TryDisposeAsync().ConfigureAwait(false);
+            await transportService.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -134,7 +133,7 @@ public class BasicTransportFixture : IntegrationFixture
         Assert.That(await workTransport.ReceiveAsync(middlewareContext).ConfigureAwait(false), Is.Not.Null);
         Assert.That(await workTransport.ReceiveAsync(middlewareContext).ConfigureAwait(false), Is.Null);
 
-        await transportService.TryDisposeAsync().ConfigureAwait(false);
+        await transportService.DisposeAsync().ConfigureAwait(false);
 
         serviceProvider = services.BuildServiceProvider();
         transportService = serviceProvider.CreateTransportService();
@@ -157,6 +156,6 @@ public class BasicTransportFixture : IntegrationFixture
         await workTransport.TryDeleteAsync().ConfigureAwait(false);
 
         await workTransport.TryDisposeAsync().ConfigureAwait(false);
-        await transportService.TryDisposeAsync().ConfigureAwait(false);
+        await transportService.DisposeAsync().ConfigureAwait(false);
     }
 }

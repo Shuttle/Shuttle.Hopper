@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
-using Shuttle.Reflection;
 using Shuttle.Threading;
 
 namespace Shuttle.Hopper.Tests;
@@ -308,7 +307,7 @@ public class ProcessorResilienceFixture
                 return;
             }
 
-            _processorExceptions.Add($"[{serviceKey}] : {exception?.AllMessages() ?? "(none)"}");
+            _processorExceptions.Add($"[{serviceKey}] : {exception?.ToString() ?? "(none)"}");
         }
 
         public void Stopping()

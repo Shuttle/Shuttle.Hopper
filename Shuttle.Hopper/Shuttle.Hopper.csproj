@@ -13,7 +13,6 @@
     <PackageReference Include="Shuttle.Contract" Version="21.0.1" />
     <PackageReference Include="Shuttle.Middleware" Version="1.0.0" />
     <PackageReference Include="Shuttle.Platform" Version="21.0.1" />
-    <PackageReference Include="Shuttle.Reflection" Version="21.0.1" />
     <PackageReference Include="Shuttle.Serialization" Version="21.0.1" />
     <PackageReference Include="Shuttle.Specification" Version="21.0.1" />
     <PackageReference Include="Shuttle.Streams" Version="21.0.1" />

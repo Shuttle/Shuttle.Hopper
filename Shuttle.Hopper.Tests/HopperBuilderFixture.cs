@@ -56,4 +56,40 @@ public class HopperBuilderFixture
         Assert.That(options.AdditionalInboxes["Priority"].ThreadCount, Is.EqualTo(2));
         Assert.That(options.AdditionalInboxes["Priority"].WorkTransportUri, Is.EqualTo(new Uri("memory://memory/work-priority")));
     }
+
+    public class DerivedInterfaceMessage;
+
+    public interface IDerivedInterfaceMessageHandler : IMessageHandler<DerivedInterfaceMessage>;
+
+    public class DerivedInterfaceMessageHandler : IDerivedInterfaceMessageHandler
+    {
+        public Task HandleAsync(DerivedInterfaceMessage message, CancellationToken cancellationToken = default)
+        {
+            return Task.CompletedTask;
+        }
+    }
+
+    [Test]
+    public void Should_register_a_handler_that_implements_a_non_generic_handler_interface()
+    {
+        var services = new ServiceCollection();
+
+        services.AddHopper().AddMessageHandler<DerivedInterfaceMessageHandler>();
+
+        Assert.That(services.Count(item => item.ServiceType == typeof(IMessageHandler<DerivedInterfaceMessage>) && item.ImplementationType == typeof(DerivedInterfaceMessageHandler)), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Should_register_a_direct_handler_instance_as_a_direct_message_handler()
+    {
+        var services = new ServiceCollection();
+
+        services.AddHopper().AddMessageHandler(new DerivedInterfaceMessageHandler());
+
+        Assert.That(services.Any(item => item.ServiceType == typeof(IContextMessageHandler<DerivedInterfaceMessage>)), Is.False);
+
+        using var serviceProvider = services.BuildServiceProvider();
+
+        Assert.That(serviceProvider.GetService<IMessageHandler<DerivedInterfaceMessage>>(), Is.InstanceOf<DerivedInterfaceMessageHandler>());
+    }
 }

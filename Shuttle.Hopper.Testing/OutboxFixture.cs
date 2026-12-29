@@ -5,7 +5,6 @@ using Moq;
 using NUnit.Framework;
 using Shuttle.Contract;
 using Shuttle.Middleware;
-using Shuttle.Reflection;
 
 namespace Shuttle.Hopper.Testing;
 

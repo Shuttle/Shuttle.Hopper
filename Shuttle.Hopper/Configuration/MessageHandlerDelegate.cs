@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Shuttle.Reflection;
 
 namespace Shuttle.Hopper;
 
@@ -13,7 +12,7 @@ public class MessageHandlerDelegate(Delegate handler, IEnumerable<Type> paramete
     public object[] GetParameters(IServiceProvider serviceProvider, object handlerContext, CancellationToken cancellationToken)
     {
         return parameterTypes
-            .Select(parameterType => parameterType.IsCastableTo(HandlerContextType)
+            .Select(parameterType => parameterType.IsGenericTypeOf(HandlerContextType)
                     ? handlerContext
                     : parameterType == CancellationTokenType
                         ? cancellationToken

@@ -4,7 +4,6 @@ using Microsoft.Extensions.Options;
 using NUnit.Framework;
 using Shuttle.Contract;
 using Shuttle.Middleware;
-using Shuttle.Reflection;
 using Shuttle.Serialization;
 using Shuttle.Threading;
 using System.Diagnostics;
@@ -211,7 +210,7 @@ public abstract class InboxFixture : IntegrationFixture
         {
             await busControl.DisposeAsync().ConfigureAwait(false);
             await transportService.TryDeleteTransportsAsync(transportUriFormat).ConfigureAwait(false);
-            await transportService.TryDisposeAsync().ConfigureAwait(false);
+            await transportService.DisposeAsync().ConfigureAwait(false);
             await serviceProvider.StopHostedServicesAsync().ConfigureAwait(false);
         }
 
@@ -290,7 +289,7 @@ public abstract class InboxFixture : IntegrationFixture
         {
             await busControl.DisposeAsync().ConfigureAwait(false);
             await transportService.TryDeleteTransportsAsync(transportUriFormat).ConfigureAwait(false);
-            await transportService.TryDisposeAsync().ConfigureAwait(false);
+            await transportService.DisposeAsync().ConfigureAwait(false);
             await serviceProvider.StopHostedServicesAsync().ConfigureAwait(false);
         }
     }
@@ -514,7 +513,7 @@ public abstract class InboxFixture : IntegrationFixture
         finally
         {
             await busControl.DisposeAsync().ConfigureAwait(false);
-            await transportService.TryDisposeAsync().ConfigureAwait(false);
+            await transportService.DisposeAsync().ConfigureAwait(false);
             await serviceProvider.StopHostedServicesAsync().ConfigureAwait(false);
         }
 

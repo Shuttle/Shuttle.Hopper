@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
 using Shuttle.Contract;
-using Shuttle.Reflection;
 
 namespace Shuttle.Hopper.Testing;
 
@@ -145,7 +144,7 @@ public abstract class AdditionalInboxFixture : IntegrationFixture
         {
             await busControl.DisposeAsync().ConfigureAwait(false);
             await transportService.TryDeleteTransportsAsync(transportUriFormat).ConfigureAwait(false);
-            await transportService.TryDisposeAsync().ConfigureAwait(false);
+            await transportService.DisposeAsync().ConfigureAwait(false);
             await serviceProvider.StopHostedServicesAsync().ConfigureAwait(false);
         }
     }

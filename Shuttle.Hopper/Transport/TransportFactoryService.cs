@@ -1,5 +1,4 @@
 using Shuttle.Contract;
-using Shuttle.Reflection;
 
 namespace Shuttle.Hopper;
 
@@ -22,7 +21,7 @@ public class TransportFactoryService : ITransportFactoryService
 
         foreach (var transportFactory in _transportFactories)
         {
-            transportFactory.TryDispose();
+            (transportFactory as IDisposable)?.Dispose();
         }
 
         _transportFactories.Clear();

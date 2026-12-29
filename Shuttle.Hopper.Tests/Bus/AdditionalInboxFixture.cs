@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
-using Shuttle.Reflection;
 using Shuttle.Threading;
 
 namespace Shuttle.Hopper.Tests;
@@ -275,7 +274,7 @@ public class AdditionalInboxFixture
 
         var exception = await Assert.ThrowsAsync(Is.InstanceOf<Exception>(), async () => await context.SendAsync(new(), builder => builder.ToInbox("unknown")));
 
-        Assert.That(exception!.AllMessages(), Does.Contain("'unknown'"));
+        Assert.That(exception!.ToString(), Does.Contain("'unknown'"));
     }
 
     [Test]
@@ -296,7 +295,7 @@ public class AdditionalInboxFixture
             await using var context = await AdditionalInboxContext.StartAsync(configureOptions, async _ => await Task.CompletedTask);
         });
 
-        Assert.That(exception!.AllMessages(), Does.Contain(expectedMessage));
+        Assert.That(exception!.ToString(), Does.Contain(expectedMessage));
     }
 
     private static async Task FailingHandlerAsync(IHandlerContext<AdditionalInboxCommand> context)

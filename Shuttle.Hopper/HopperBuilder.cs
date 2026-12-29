@@ -2,7 +2,6 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Shuttle.Contract;
-using Shuttle.Reflection;
 using Shuttle.Threading;
 using System.Collections.ObjectModel;
 using System.Reflection;
@@ -98,7 +97,7 @@ public class HopperBuilder(IServiceCollection services)
 
         Type messageType;
 
-        if (parameterType.IsCastableTo(typeof(IHandlerContext<>)))
+        if (parameterType.IsGenericTypeOf(typeof(IHandlerContext<>)))
         {
             messageType = parameterType.GetGenericArguments()[0];
 
@@ -129,7 +128,7 @@ public class HopperBuilder(IServiceCollection services)
     {
         var type = Guard.AgainstNull(messageHandler).GetType();
 
-        foreach (var @interface in type.InterfacesCastableTo(ContextMessageHandlerType))
+        foreach (var @interface in type.GetClosedInterfaces(ContextMessageHandlerType))
         {
             var genericType = ContextMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
             var serviceDescriptor = new ServiceDescriptor(genericType, type, ServiceLifetime.Singleton);
@@ -142,9 +141,9 @@ public class HopperBuilder(IServiceCollection services)
             Services.Add(serviceDescriptor);
         }
 
-        foreach (var @interface in type.InterfacesCastableTo(DirectMessageHandlerType))
+        foreach (var @interface in type.GetClosedInterfaces(DirectMessageHandlerType))
         {
-            var genericType = ContextMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
+            var genericType = DirectMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
             var serviceDescriptor = new ServiceDescriptor(genericType, type, ServiceLifetime.Singleton);
 
             if (Services.Contains(serviceDescriptor))
@@ -167,7 +166,7 @@ public class HopperBuilder(IServiceCollection services)
     {
         Guard.AgainstNull(type);
 
-        foreach (var @interface in type.InterfacesCastableTo(ContextMessageHandlerType))
+        foreach (var @interface in type.GetClosedInterfaces(ContextMessageHandlerType))
         {
             var genericType = ContextMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
             var serviceDescriptor = new ServiceDescriptor(genericType, type, serviceLifetime);
@@ -180,7 +179,7 @@ public class HopperBuilder(IServiceCollection services)
             Services.Add(serviceDescriptor);
         }
 
-        foreach (var @interface in type.InterfacesCastableTo(DirectMessageHandlerType))
+        foreach (var @interface in type.GetClosedInterfaces(DirectMessageHandlerType))
         {
             var genericType = DirectMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
             var serviceDescriptor = new ServiceDescriptor(genericType, type, serviceLifetime);
@@ -205,8 +204,8 @@ public class HopperBuilder(IServiceCollection services)
     {
         getServiceLifetime ??= _ => ServiceLifetime.Scoped;
 
-        foreach (var type in assemblies.SelectMany(assembly => assembly.FindTypesCastableTo(ContextMessageHandlerType)))
-        foreach (var @interface in type.InterfacesCastableTo(ContextMessageHandlerType))
+        foreach (var type in assemblies.SelectMany(assembly => assembly.FindTypesImplementing(ContextMessageHandlerType)))
+        foreach (var @interface in type.GetClosedInterfaces(ContextMessageHandlerType))
         {
             var genericType = ContextMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
             var serviceDescriptor = new ServiceDescriptor(genericType, type, getServiceLifetime(genericType));
@@ -219,8 +218,8 @@ public class HopperBuilder(IServiceCollection services)
             Services.TryAdd(serviceDescriptor);
         }
 
-        foreach (var type in assemblies.SelectMany(assembly => assembly.FindTypesCastableTo(DirectMessageHandlerType)))
-        foreach (var @interface in type.InterfacesCastableTo(DirectMessageHandlerType))
+        foreach (var type in assemblies.SelectMany(assembly => assembly.FindTypesImplementing(DirectMessageHandlerType)))
+        foreach (var @interface in type.GetClosedInterfaces(DirectMessageHandlerType))
         {
             var genericType = DirectMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
             var serviceDescriptor = new ServiceDescriptor(genericType, type, getServiceLifetime(genericType));
