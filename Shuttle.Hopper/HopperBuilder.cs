@@ -131,7 +131,7 @@ public class HopperBuilder(IServiceCollection services)
         foreach (var @interface in type.GetClosedInterfaces(ContextMessageHandlerType))
         {
             var genericType = ContextMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
-            var serviceDescriptor = new ServiceDescriptor(genericType, type, ServiceLifetime.Singleton);
+            var serviceDescriptor = new ServiceDescriptor(genericType, messageHandler);
 
             if (Services.Contains(serviceDescriptor))
             {
@@ -144,7 +144,7 @@ public class HopperBuilder(IServiceCollection services)
         foreach (var @interface in type.GetClosedInterfaces(DirectMessageHandlerType))
         {
             var genericType = DirectMessageHandlerType.MakeGenericType(@interface.GetGenericArguments()[0]);
-            var serviceDescriptor = new ServiceDescriptor(genericType, type, ServiceLifetime.Singleton);
+            var serviceDescriptor = new ServiceDescriptor(genericType, messageHandler);
 
             if (Services.Contains(serviceDescriptor))
             {

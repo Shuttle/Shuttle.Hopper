@@ -84,12 +84,40 @@ public class HopperBuilderFixture
     {
         var services = new ServiceCollection();
 
-        services.AddHopper().AddMessageHandler(new DerivedInterfaceMessageHandler());
+        var handler = new DerivedInterfaceMessageHandler();
+
+        services.AddHopper().AddMessageHandler(handler);
 
         Assert.That(services.Any(item => item.ServiceType == typeof(IContextMessageHandler<DerivedInterfaceMessage>)), Is.False);
 
         using var serviceProvider = services.BuildServiceProvider();
 
-        Assert.That(serviceProvider.GetService<IMessageHandler<DerivedInterfaceMessage>>(), Is.InstanceOf<DerivedInterfaceMessageHandler>());
+        Assert.That(serviceProvider.GetService<IMessageHandler<DerivedInterfaceMessage>>(), Is.SameAs(handler));
+    }
+
+    public class InstanceMessage;
+
+    // The constructor argument is not registered, so the container cannot create this handler.
+    public class InstanceContextMessageHandler(string name) : IContextMessageHandler<InstanceMessage>
+    {
+        public string Name { get; } = name;
+
+        public Task HandleAsync(IHandlerContext<InstanceMessage> context, CancellationToken cancellationToken = default)
+        {
+            return Task.CompletedTask;
+        }
+    }
+
+    [Test]
+    public void Should_use_the_given_context_message_handler_instance()
+    {
+        var services = new ServiceCollection();
+        var handler = new InstanceContextMessageHandler("handler");
+
+        services.AddHopper().AddMessageHandler(handler);
+
+        using var serviceProvider = services.BuildServiceProvider();
+
+        Assert.That(serviceProvider.GetService<IContextMessageHandler<InstanceMessage>>(), Is.SameAs(handler));
     }
 }
