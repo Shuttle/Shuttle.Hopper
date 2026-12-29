@@ -7,13 +7,22 @@
   </ItemGroup>
 
   <ItemGroup>
+    <TransportPlugin Include="AmazonSqs" />
+    <TransportPlugin Include="AzureEventHubs" />
+    <TransportPlugin Include="AzureStorageQueues" />
+    <TransportPlugin Include="Kafka" />
+    <TransportPlugin Include="RabbitMQ" />
+    <TransportPlugin Include="SqlServer.Queue" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Shuttle.Hopper.Plugins\Shuttle.Hopper.Plugins.csproj" />
-    <!-- Only ensures that the plugin is built first; the tests may not reference the transport. -->
-    <ProjectReference Include="..\Shuttle.Hopper.RabbitMQ\Shuttle.Hopper.RabbitMQ.csproj" ReferenceOutputAssembly="false" />
+    <!-- Only ensures that the plugins are built first; the tests may not reference the transports. -->
+    <ProjectReference Include="@(TransportPlugin->'..\Shuttle.Hopper.%(Identity)\Shuttle.Hopper.%(Identity).csproj')" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <Target Name="PublishTransportPlugins" AfterTargets="Build">
-    <MSBuild Projects="..\Shuttle.Hopper.RabbitMQ\Shuttle.Hopper.RabbitMQ.csproj" Targets="Publish" Properties="NoBuild=true;Configuration=$(Configuration);PublishDir=$(MSBuildProjectDirectory)\$(OutputPath)published\rabbitmq\" />
+    <MSBuild Projects="..\Shuttle.Hopper.%(TransportPlugin.Identity)\Shuttle.Hopper.%(TransportPlugin.Identity).csproj" Targets="Publish" Properties="NoBuild=true;Configuration=$(Configuration);PublishDir=$(MSBuildProjectDirectory)\$(OutputPath)published\%(TransportPlugin.Identity)\" />
   </Target>
 
 </Project>

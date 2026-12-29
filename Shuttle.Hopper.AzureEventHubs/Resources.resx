@@ -124,4 +124,8 @@
     <value>Cannot purge queue '{0}' as the `DefaultStartingPosition` position is not `Latest`.</value>
     <comment>0 = queue uri</comment>
   </data>
+  <data name="InvalidStartingPositionException" xml:space="preserve">
+    <value>The 'DefaultStartingPosition' value '{0}' is not valid; use 'Earliest' or 'Latest'.</value>
+    <comment>0 = value</comment>
+  </data>
 </root>

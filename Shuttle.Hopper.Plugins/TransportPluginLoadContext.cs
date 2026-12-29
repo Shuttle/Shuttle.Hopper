@@ -9,7 +9,7 @@ namespace Shuttle.Hopper.Plugins;
 /// </summary>
 internal class TransportPluginLoadContext(string name, string assemblyPath) : AssemblyLoadContext(name)
 {
-    private readonly AssemblyDependencyResolver _resolver = new(assemblyPath);
+    private readonly AssemblyDependencyResolver _resolver = new(GetComponentPath(assemblyPath));
 
     protected override Assembly? Load(AssemblyName assemblyName)
     {
@@ -33,6 +33,25 @@ internal class TransportPluginLoadContext(string name, string assemblyPath) : As
         var path = _resolver.ResolveUnmanagedDllToPath(unmanagedDllName);
 
         return path == null ? IntPtr.Zero : LoadUnmanagedDllFromPath(path);
+    }
+
+    // The dependencies are described by a file that is named after the project that was published, which is not that of the
+    // plugin assembly when the plugin folder was created by publishing a project that references the transport package.
+    private static string GetComponentPath(string assemblyPath)
+    {
+        const string extension = ".deps.json";
+
+        if (File.Exists(Path.ChangeExtension(assemblyPath, extension)))
+        {
+            return assemblyPath;
+        }
+
+        var componentPaths = Directory.GetFiles(Path.GetDirectoryName(assemblyPath)!, $"*{extension}")
+            .Select(path => $"{path[..^extension.Length]}.dll")
+            .Where(File.Exists)
+            .ToList();
+
+        return componentPaths.Count == 1 ? componentPaths[0] : assemblyPath;
     }
 
     private Assembly? FindHostAssembly(AssemblyName assemblyName)

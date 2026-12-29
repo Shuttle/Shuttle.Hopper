@@ -36,11 +36,24 @@ public class TransportPluginFixture
 
     private void AddRabbitMQ(string name = "rabbitmq")
     {
-        var target = Directory.CreateDirectory(Path.Combine(PluginFolder, name)).FullName;
+        AddPlugin(name, "RabbitMQ");
+    }
 
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "published", "rabbitmq")))
+    private void AddPlugin(string name, string transport)
+    {
+        CopyFolder(Path.Combine(AppContext.BaseDirectory, "published", transport), Path.Combine(PluginFolder, name));
+    }
+
+    private static void CopyFolder(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+
+        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
         {
-            File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+            var path = Path.Combine(target, Path.GetRelativePath(source, file));
+
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.Copy(file, path);
         }
     }
 

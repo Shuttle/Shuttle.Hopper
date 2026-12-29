@@ -77,5 +77,14 @@ namespace Shuttle.Hopper.AzureEventHubs {
                 return ResourceManager.GetString("UnsupportedPurgeException", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &apos;DefaultStartingPosition&apos; value &apos;{0}&apos; is not valid; use &apos;Earliest&apos; or &apos;Latest&apos;..
+        /// </summary>
+        public static string InvalidStartingPositionException {
+            get {
+                return ResourceManager.GetString("InvalidStartingPositionException", resourceCulture);
+            }
+        }
     }
 }

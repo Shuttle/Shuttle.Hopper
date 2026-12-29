@@ -45,6 +45,22 @@ A NuGet package does not contain its dependencies, so a plugin folder has to con
 dotnet publish Shuttle.Hopper.RabbitMQ/Shuttle.Hopper.RabbitMQ.csproj -c Release -o {PluginFolder}/rabbitmq
 ```
 
+The source code is not required: a project without any code that references the transport package may be published instead.
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Shuttle.Hopper.RabbitMQ" Version="{version}" />
+  </ItemGroup>
+
+</Project>
+```
+
 Plugins run with the same permissions as the application, so the plugin folder should not be writable by untrusted users.
 
 ## Settings
@@ -80,9 +96,21 @@ A `TransportPluginException` is thrown by `UseTransportPlugins` when no plugin i
 
 ## Supported transports
 
-| Transport | Assembly |
-| --- | --- |
-| RabbitMQ | `Shuttle.Hopper.RabbitMQ` |
+| Transport | Assembly | Scheme |
+| --- | --- | --- |
+| Amazon SQS | `Shuttle.Hopper.AmazonSqs` | `amazonsqs` |
+| Azure Event Hubs | `Shuttle.Hopper.AzureEventHubs` | `azureeh` |
+| Azure Storage Queues | `Shuttle.Hopper.AzureStorageQueues` | `azuresq` |
+| Kafka | `Shuttle.Hopper.Kafka` | `kafka` |
+| RabbitMQ | `Shuttle.Hopper.RabbitMQ` | `rabbitmq` |
+| Sql Server | `Shuttle.Hopper.SqlServer.Queue` | `sqlserver` |
+
+Options that can only be set in code are not available to a plugin, with the following exceptions:
+
+- Amazon SQS: `AccessKey`, `SecretKey` and, optionally, `SessionToken` may be specified in place of `AwsCredentials`. The default credential provider chain of the AWS SDK is used when there are no keys.
+- Azure Event Hubs: `DefaultStartingPosition` may be `Earliest` or `Latest`.
+
+The outbox support of the Sql Server transport (`UseOutboxDbContext<TDbContext>`) requires the `DbContext` type of the application, so the transport has to be referenced by the application in order to use it.
 
 ## Creating a plugin
 
