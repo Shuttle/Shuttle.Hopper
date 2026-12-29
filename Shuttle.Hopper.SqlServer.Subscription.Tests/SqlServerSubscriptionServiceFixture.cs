@@ -48,7 +48,20 @@ public class SqlServerSubscriptionServiceFixture
         Assert.ThrowsAsync<ApplicationException>(async () => await ExerciseSubscriptionServiceAsync(SubscriptionMode.FailWhenMissing, [typeof(MessageTypeOne).FullName!]));
     }
 
-    private async Task<ISubscriptionService> ExerciseSubscriptionServiceAsync(SubscriptionMode subscriptionMode, List<string> messageTypes)
+    [Test]
+    public async Task Should_be_able_to_find_subscribers_without_an_inbox_async()
+    {
+        await ExerciseSubscriptionServiceAsync(SubscriptionMode.Standard, [typeof(MessageTypeOne).FullName!]);
+
+        var subscriptionService = await ExerciseSubscriptionServiceAsync(SubscriptionMode.Standard, [], true);
+
+        var uris = (await subscriptionService.GetSubscribedUrisAsync(new MessageTypeOne())).ToList();
+
+        Assert.That(uris.Count, Is.EqualTo(1));
+        Assert.That(uris.ElementAt(0), Is.EqualTo(_workTransportUri));
+    }
+
+    private async Task<ISubscriptionService> ExerciseSubscriptionServiceAsync(SubscriptionMode subscriptionMode, List<string> messageTypes, bool publishOnly = false)
     {
         var configuration = new ConfigurationBuilder()
             .AddUserSecrets<SqlServerSubscriptionServiceFixture>()
@@ -57,7 +70,7 @@ public class SqlServerSubscriptionServiceFixture
         var services = new ServiceCollection()
             .AddHopper(options =>
             {
-                options.Inbox.WorkTransportUri = _workTransportUri;
+                options.Inbox.WorkTransportUri = publishOnly ? null : _workTransportUri;
                 options.Subscription.Mode = subscriptionMode;
                 options.Subscription.MessageTypes = messageTypes;
             })
@@ -74,7 +87,10 @@ public class SqlServerSubscriptionServiceFixture
         {
             await using var dbContext = await serviceProvider.GetRequiredService<IDbContextFactory<SqlServerSubscriptionDbContext>>().CreateDbContextAsync();
 
-            await dbContext.Database.ExecuteSqlRawAsync("DELETE FROM subscription_fixture.SubscriberMessageType");
+            if (!publishOnly)
+            {
+                await dbContext.Database.ExecuteSqlRawAsync("DELETE FROM subscription_fixture.SubscriberMessageType");
+            }
         }
         catch (Exception ex)
         {

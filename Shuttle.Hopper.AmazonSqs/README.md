@@ -77,6 +77,21 @@ amazonsqs://production/order-processing-queue
 
 The configuration name (e.g., `local`, `production`) must match a configuration defined via `builder.Configure("name", ...)`.
 
+## Loading as a plugin
+
+An application can load this transport at runtime, without referencing this package, by using [Shuttle.Hopper.Plugins](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md) from version `24.0.0`. The options are then specified in a `Shuttle.Hopper.AmazonSqs.settings.json` file:
+
+```json
+{
+  "Options": {
+    "local": {
+    }
+  }
+}
+```
+
+Each configuration name contains the same values as in the JSON settings structure above. As `AwsCredentials` can only be set in code, `AccessKey`, `SecretKey` and, optionally, `SessionToken` may be specified instead; when there are no keys, the default credential provider chain of the AWS SDK is used.
+
 ## `AmazonSqsOptions`
 
 | Option | Default | Description |

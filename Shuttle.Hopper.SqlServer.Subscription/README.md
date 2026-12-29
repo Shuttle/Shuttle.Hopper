@@ -42,6 +42,21 @@ The `SubscriptionMode` option controls how missing subscriptions are handled:
 options.Subscription.Mode = SubscriptionMode.FailWhenMissing;
 ```
 
+### Publishing only
+
+An application that only publishes messages does not require an inbox:
+
+```c#
+services
+    .AddHopper()
+    .UseSqlServerSubscription(options =>
+    {
+        options.ConnectionString = "server=.;database=shuttle;user id=sa;password=Pass!000";
+    });
+```
+
+An inbox is only required when there are `MessageTypes` to subscribe to, unless the mode is `Disabled`.
+
 ### JSON Configuration
 
 The default JSON settings structure is as follows:

@@ -49,6 +49,21 @@ The default JSON settings structure is as follows:
 }
 ```
 
+## Loading as a plugin
+
+An application can load this transport at runtime, without referencing this package, by using [Shuttle.Hopper.Plugins](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md) from version `24.0.0`. The options are then specified in a `Shuttle.Hopper.AzureStorageQueues.settings.json` file:
+
+```json
+{
+  "Options": {
+    "azure": {
+    }
+  }
+}
+```
+
+Each configuration name contains the same values as in the JSON settings structure above.
+
 ## `AzureStorageQueueOptions`
 
 | Segment / Argument | Default | Description |

@@ -21,7 +21,10 @@ public class SubscriptionMiddleware(IOptions<HopperOptions> hopperOptions, IOpti
 
     public async Task InvokeAsync(IMiddlewareContext<object> context, MiddlewareDelegate next, CancellationToken cancellationToken = default)
     {
-        if (_hopperOptions.Inbox.WorkTransportUri == null)
+        List<string> messageTypes = _hopperOptions.Subscription.Mode == SubscriptionMode.Disabled ? [] : [.. _hopperOptions.Subscription.MessageTypes];
+
+        // An application that only publishes messages has nothing to subscribe to, and does not require an inbox.
+        if (messageTypes.Count > 0 && _hopperOptions.Inbox.WorkTransportUri == null)
         {
             throw new InvalidOperationException(Hopper.Resources.SubscribeWithNoInboxException);
         }
@@ -70,8 +73,7 @@ EXEC sp_releaseapplock @Resource = @LockResource, @LockOwner = 'Session';
             ], cancellationToken);
         }
 
-        var inboxWorkQueueUri = _hopperOptions.Inbox.WorkTransportUri.ToString();
-        var messageTypes = _hopperOptions.Subscription.MessageTypes;
+        var inboxWorkQueueUri = _hopperOptions.Inbox.WorkTransportUri?.ToString() ?? string.Empty;
         var missingMessageTypes = new List<string>();
 
         var countSql = $@"

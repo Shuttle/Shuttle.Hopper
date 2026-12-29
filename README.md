@@ -141,9 +141,11 @@ services.AddHopper(options => { ... })
 
 Shuttle.Hopper abstracts over physical transport implementations via the `ITransport` and `ITransportFactory` interfaces. To perform actual message passing, you'll need to install an implementation package suited for your infrastructure (e.g., `Shuttle.Hopper.RabbitMQ`, `Shuttle.Hopper.AzureStorageQueues` or `Shuttle.Hopper.Kafka`; see [Packages](#packages)) and ensure its transport factory is registered. Depending on the transport, you may also define `UriMappingOptions` to map your application's abstract logical URIs to physical queue locations.
 
-When the transport is not known beforehand, `Shuttle.Hopper.Plugins` may be used to load it at runtime (see the [Shuttle.Hopper.Plugins README](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md)).
+When the transport is not known beforehand, `Shuttle.Hopper.Plugins` may be used to load it at runtime, which means that the application does not need to reference any transport package. All the transports in this repository can be loaded in this way (see the [Shuttle.Hopper.Plugins README](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md)).
 
 ### Implementing a transport
+
+To allow a transport to be loaded by `Shuttle.Hopper.Plugins`, implement `ITransportPlugin` and identify the implementation using the `TransportPlugin` assembly attribute (see [Creating a plugin](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md#creating-a-plugin)).
 
 An `ITransport` implementation receives the `IMiddlewareContext` of the middleware invocation in which each operation is performed:
 
